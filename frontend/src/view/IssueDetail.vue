@@ -4,23 +4,23 @@
 </div>
 <div style="display: flex;align-items: center;margin-top: 50px;margin-bottom: 60px;flex-direction: column;">
     <div style="display: flex;flex-direction: column; align-items: center;width: 650px;gap: 20px;">
-        <IssueForm :key="myIdeasKey" @submit-success="onSubmitSuccess"></IssueForm>
+        <IssueForm :key="myIssuesKey" @submit-success="onSubmitSuccess"></IssueForm>
     </div>
 </div>
 
 <div style="display: flex;justify-content: space-around;margin-top: 20px;">
     <div>
         <div style="width: 650px;">
-            <div class="page_section_title"><h2>Idea detail:</h2></div>
-            <IdeaItem :item="idea" @delete-idea="onDeleteIdeas"></IdeaItem>
+            <div class="page_section_title"><h2>Issue detail:</h2></div>
+            <IssueItem :item="issue" @delete-issue="onDeleteIssues"></IssueItem>
         </div>
-        <SolutionList :issue="idea" @edit-proposal="editProposal"></SolutionList>
+        <SolutionList :issue="issue" @edit-proposal="editProposal"></SolutionList>
         <div style="width: 650px;">
             <div class="page_section_title">
-                <h2 v-if="idea.count_solution >= 0">{{ idea.count_solution === 0 ? 'Propose a solution' : 'Propose another solution' }}</h2>
+                <h2 v-if="issue.count_solution >= 0">{{ issue.count_solution === 0 ? 'Propose a solution' : 'Propose another solution' }}</h2>
             </div>
             <div ref="solutionFormAnchor">
-                <SolutionForm ref="solutionFormRef" :issue="idea" :editing-solution="editingSolution" @submit-success="onSolutionSubmitSuccess"></SolutionForm>
+                <SolutionForm ref="solutionFormRef" :issue="issue" :editing-solution="editingSolution" @submit-success="onSolutionSubmitSuccess"></SolutionForm>
             </div>
         </div>
     </div>
@@ -30,25 +30,25 @@
 <script setup lang="ts">
 import User from '@/components/User.vue'
 import IssueForm from '@/components/IssueForm.vue'
-import IdeaItem from '@/components/IdeaItem.vue'
+import IssueItem from '@/components/IssueItem.vue'
 import SolutionForm from '@/components/SolutionForm.vue'
 import SolutionList from '@/components/SolutionList.vue'
 import { ref, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { getIdeaById } from '@/services/ideas.js'
+import { getIssueById } from '@/services/issues.js'
 
 const route = useRoute()
-const ideaId = route.params.id
+const issueId = route.params.id
 
-const idea = ref({})
+const issue = ref({})
 const editingSolution = ref(null)
 const solutionFormAnchor = ref(null)
 
 onMounted(async ()=>{
-    idea.value = await getIdeaById(ideaId)
+    issue.value = await getIssueById(issueId)
 })
 
-let onDeleteIdeas = async ()=>{
+let onDeleteIssues = async ()=>{
     
 }
 
@@ -59,9 +59,9 @@ let editProposal = async (solution) => {
 }
 
 let onSolutionSubmitSuccess = async ()=>{
-    // Refresh the idea details after a new solution is submitted
+    // Refresh the issue details after a new solution is submitted
     editingSolution.value = null
-    idea.value = await getIdeaById(ideaId)
+    issue.value = await getIssueById(issueId)
 }
 </script>
 
@@ -72,7 +72,7 @@ let onSolutionSubmitSuccess = async ()=>{
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 .page_section_title{

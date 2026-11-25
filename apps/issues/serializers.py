@@ -104,13 +104,25 @@ class IssueSerializer(serializers.ModelSerializer):
 
 
 class IssuesSerializer(serializers.ModelSerializer):
-    solution_count = serializers.IntegerField(read_only=True)
+    solution_count = serializers.SerializerMethodField()
+    point = serializers.IntegerField(source='points', read_only=True)
     createdByUser = UserSerializer()
     tags = serializers.SerializerMethodField()
 
     class Meta:
         model = Issue
         fields = '__all__'
+
+    def get_field_names(self, declared_fields, info):
+        fields = super().get_field_names(declared_fields, info)
+        return fields + [name for name in declared_fields if name not in fields]
+
+    def get_solution_count(self, obj):
+        if hasattr(obj, 'solution_count'):
+            return obj.solution_count
+
+        solutions = getattr(obj, 'techsolution_set', None)
+        return solutions.count() if solutions is not None else 0
 
     def get_tags(self, obj):
         tag_issue_list = MultilingualTagIssue.objects.filter(issue=obj).order_by('id')

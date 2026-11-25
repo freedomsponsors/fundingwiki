@@ -553,25 +553,29 @@ def validateURL(url):
 # issue vote
 def vote_issue_up(issue, user):
     issue.add_point(1)
-    issue.createdByUser.addReputation(10)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(10)
     UserIssueVote.newVoteUp(user, issue).saveVote()
 
 
 def vote_issue_up_cancel(issue, user):
     issue.add_point(-1)
-    issue.createdByUser.addReputation(-10)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(-10)
     UserIssueVote.newVoteUp(user, issue).cancelVote()
 
 
 def vote_issue_down(issue, user):
     issue.add_point(-1)
-    issue.createdByUser.addReputation(-2)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(-2)
     UserIssueVote.newVoteDown(user, issue).saveVote()
 
 
 def vote_issue_down_cancel(issue, user):
     issue.add_point(1)
-    issue.createdByUser.addReputation(2)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(2)
     UserIssueVote.newVoteDown(user, issue).cancelVote()
 
 

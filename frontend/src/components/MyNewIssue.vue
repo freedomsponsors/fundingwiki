@@ -1,8 +1,8 @@
 <template>
-<div v-if="ideas_list.length > 0">
+<div v-if="issues_list.length > 0">
     <div style="width: 100%;margin-top: 60px;border-bottom: 1px solid #efefef;"><h3>My new issue</h3></div>
     <div style="width: 100%;">
-        <IdeaItem :item="ideas_list[0]" @delete-idea="loadIdeas" :can-delete="true"></IdeaItem>
+        <IssueItem :item="issues_list[0]" @delete-issue="loadIssues" :can-delete="true"></IssueItem>
     </div>
 </div>
 
@@ -10,15 +10,15 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import {getIdeasMine} from '../services/ideas.js'
+import {getIssuesMine} from '../services/issues.js'
 
-import IdeaItem from './IdeaItem.vue'
+import IssueItem from './IssueItem.vue'
 
-const ideas_list = ref([])
-var loadIdeas = async ()=>{
-    ideas_list.value = await getIdeasMine()
+const issues_list = ref([])
+var loadIssues = async ()=>{
+    issues_list.value = await getIssuesMine()
 }
-onMounted(loadIdeas)
+onMounted(loadIssues)
 </script>
 
 <style scoped>
@@ -28,7 +28,7 @@ onMounted(loadIdeas)
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 </style>

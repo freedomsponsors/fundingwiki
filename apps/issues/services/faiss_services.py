@@ -8,7 +8,7 @@ import hashlib, time, random
 import json
 from django.conf import settings
 
-from apps.issues.models import Ideas
+from apps.issues.models import Issue
 
 # redis client
 redis_client = redis.StrictRedis(host=settings.REDIS['host'], port=settings.REDIS['port'], db=settings.REDIS['db'], password=settings.REDIS['pass'], decode_responses=True)
@@ -81,11 +81,11 @@ def get_user_embedding(user, force_update=False):
         print('get user embedding from redis')
         return json.loads(cached_embedding)
 
-    # get all the ideas created by the user
-    ideas = Ideas.objects.filter(createdByUser=user).all()
+    # get all the issues created by the user
+    issues = Issue.objects.filter(createdByUser=user).all()
 
     # create a list of embeddings
-    embedding_user = [get_embedding(idea.content) for idea in ideas]
+    embedding_user = [get_embedding(issue.description) for issue in issues]
     embedding_user = [e for e in embedding_user if e is not None]
 
     if not embedding_user:

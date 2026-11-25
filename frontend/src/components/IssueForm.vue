@@ -8,7 +8,7 @@
         <div style="width: 100%;display: flex;;margin-top: 50px;">
             <div style="flex-grow: 1;padding-right: 10px;">
                 <v-textarea
-                    v-model="idea_content"
+                    v-model="issue_content"
                     color="deep-purple"
                     label="What's on your mind?"
                     rows="5"
@@ -54,7 +54,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRoute } from 'vue-router'
 import {getCookie, setUserCookie} from '@/utils/cookies.js'
-import {getIdeas, getIdeasInterested, saveIdea} from '@/services/ideas.js'
+import {getIssues, getIssuesInterested, saveIssue} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
 
@@ -62,8 +62,8 @@ import { CdxIcon } from '@wikimedia/codex';
 import { cdxIconBell } from '@wikimedia/codex-icons';
 
 import User from '@/components/User.vue'
-import IdeaItem from '@/components/IdeaItem.vue'
-import MyIdeas from '@/components/MyIdeas.vue'
+import IssueItem from '@/components/IssueItem.vue'
+import MyIssues from '@/components/MyIssues.vue'
 import MyNewIssue from '@/components/MyNewIssue.vue'
 
 import {imageUrl} from '@/utils/util.js'
@@ -72,15 +72,15 @@ const router = useRouter()
 
 const show_my_new_issue = ref(false)
 
-const idea_content = ref('')
+const issue_content = ref('')
 
 const loading = ref(false)
 const isValid = ref(false)
 const form = ref(null)
 const form_success = ref(false)
-const myIdeasKey = ref(0)
+const myIssuesKey = ref(0)
 
-idea_content.value = ''
+issue_content.value = ''
 
 const content_not_empty = [
     value => {
@@ -90,7 +90,7 @@ const content_not_empty = [
 ]
 
 const submitForm = async () => {
-    const content = idea_content.value.trim()
+    const content = issue_content.value.trim()
     const wordCount = content.split(/\s+/).filter(Boolean).length
     if (wordCount === 1) {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '0', search: content } })
@@ -100,30 +100,30 @@ const submitForm = async () => {
     loading.value = true
     const { valid } = await form.value.validate()
     if (valid) {
-        let response = await saveIdea(idea_content.value)
+        let response = await saveIssue(issue_content.value)
         console.log(response.data)
         form_success.value = true
 
-        myIdeasKey.value += 1
-        // ideas_list.value = await getIdeasInterested()
-        ideas_list.value = await getIdeas()
+        myIssuesKey.value += 1
+        // issues_list.value = await getIssuesInterested()
+        issues_list.value = await getIssues()
 
         loading.value = false
 
         router.push({ path: '/issuelist', query: { show_my_new_issue: '1' } })
         setTimeout(() => {
             form_success.value = false
-            idea_content.value = ''
+            issue_content.value = ''
         }, 2000)
     }else{
         loading.value = false
     }
 }
 
-const ideas_list = ref([])
-var loadIdeas = async (param)=>{
-    // ideas_list.value = await getIdeasInterested()
-    ideas_list.value = await getIdeas(param)
+const issues_list = ref([])
+var loadIssues = async (param)=>{
+    // issues_list.value = await getIssuesInterested()
+    issues_list.value = await getIssues(param)
 }
 const route = useRoute()
 const is_user_login = ref(false)
@@ -132,9 +132,9 @@ onMounted(async ()=>{
         show_my_new_issue.value = true
     }
     if (route.query.search) {
-        idea_content.value = route.query.search
+        issue_content.value = route.query.search
     }
-    loadIdeas({
+    loadIssues({
         search: route.query.search
     })
     is_user_login.value = await isUserLogin()
@@ -147,7 +147,7 @@ watch(() => route.query, (newVal, oldVal) => {
     } else {
         show_my_new_issue.value = false
     }
-    loadIdeas({
+    loadIssues({
         search: route.query.search
     })
 }, { deep: true })
@@ -160,7 +160,7 @@ watch(() => route.query, (newVal, oldVal) => {
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 </style>

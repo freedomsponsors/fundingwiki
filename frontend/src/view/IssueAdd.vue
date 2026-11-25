@@ -27,7 +27,7 @@
                 </div>
                 <div style="width: 100%;position: relative;">
                     <v-textarea
-                        v-model="idea_content"
+                        v-model="issue_content"
                         color="deep-purple"
                         label="What's on your mind?"
                         rows="3"
@@ -117,7 +117,7 @@
 
         <div v-if="form_success" style="width: 100%;">
             <v-textarea
-                v-model="idea_content"
+                v-model="issue_content"
                 color="deep-purple"
                 label="What's on your mind?"
                 rows="3"
@@ -135,7 +135,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {getCookie, setUserCookie} from '@/utils/cookies.js'
-import {getIdeas, getIdeasInterested, saveIdea, getTagByKeyword, getIdeaById} from '@/services/ideas.js'
+import {getIssues, getIssuesInterested, saveIssue, getTagByKeyword, getIssueById} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
 
@@ -143,8 +143,8 @@ import { CdxIcon } from '@wikimedia/codex';
 import { cdxIconBell } from '@wikimedia/codex-icons';
 
 import User from '@/components/User.vue'
-import IdeaItem from '@/components/IdeaItem.vue'
-import MyIdeas from '@/components/MyIdeas.vue'
+import IssueItem from '@/components/IssueItem.vue'
+import MyIssues from '@/components/MyIssues.vue'
 
 import {imageUrl} from '@/utils/util.js'
 
@@ -172,7 +172,7 @@ const form_language_options = ref([
 const is_advanced = ref(false)
 
 const id = ref(null)
-const idea_content = ref('')
+const issue_content = ref('')
 
 const title = ref('')
 const tags = ref('')
@@ -183,9 +183,9 @@ const loading = ref(false)
 const isValid = ref(false)
 const form = ref(null)
 const form_success = ref(false)
-const myIdeasKey = ref(0)
+const myIssuesKey = ref(0)
 
-idea_content.value = ''
+issue_content.value = ''
 
 const content_not_empty = [
     value => {
@@ -195,7 +195,7 @@ const content_not_empty = [
 ]
 
 const submitForm = async () => {
-    const content = idea_content.value.trim()
+    const content = issue_content.value.trim()
     const wordCount = content.split(/\s+/).filter(Boolean).length
     if (wordCount === 1) {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '0', search: content } })
@@ -205,12 +205,12 @@ const submitForm = async () => {
     loading.value = true
     const { valid } = await form.value.validate()
     if (valid) {
-        let response = await saveIdea(idea_content.value, tag_selected_list.value, id.value)
+        let response = await saveIssue(issue_content.value, tag_selected_list.value, id.value)
 
         console.log(response)
         form_success.value = true
 
-        myIdeasKey.value += 1
+        myIssuesKey.value += 1
 
         loading.value = false
         
@@ -237,9 +237,9 @@ const handleTagClear = () => {
     tag_selected_list.value = []
 }
 
-const ideas_list = ref([])
-var loadIdeas = async ()=>{
-    ideas_list.value = await getIdeasInterested()
+const issues_list = ref([])
+var loadIssues = async ()=>{
+    issues_list.value = await getIssuesInterested()
 }
 
 var loadLanguages = async ()=>{
@@ -260,17 +260,17 @@ onMounted(async ()=>{
     if(route.query.editid){
         id.value = route.query.editid
 
-        let idea = await getIdeaById(route.query.editid)
-        console.log(idea)
+        let issue = await getIssueById(route.query.editid)
+        console.log(issue)
 
-        idea_content.value = idea.description
+        issue_content.value = issue.description
 
-        tag_option_list.value = idea.tags.map(tag => ({
+        tag_option_list.value = issue.tags.map(tag => ({
             ...tag,
             label: tag.title
         }))
-        tag_selected_list.value = idea.tags
-        tag_value.value = idea.tags.map((tag) => tag.qid)
+        tag_selected_list.value = issue.tags
+        tag_value.value = issue.tags.map((tag) => tag.qid)
     }
 })
 
@@ -290,7 +290,7 @@ const tagSearchByKeyword = async (query) => {
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 </style>

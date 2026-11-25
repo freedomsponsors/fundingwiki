@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [
         ...(isMock ? [
-          { find: '@/services/ideas.js', replacement: fileURLToPath(new URL('./src/services/ideas.mock.js', import.meta.url)) },
+          { find: '@/services/issues.js', replacement: fileURLToPath(new URL('./src/services/issues.mock.js', import.meta.url)) },
           { find: '@/services/user.js', replacement: fileURLToPath(new URL('./src/services/user.mock.js', import.meta.url)) },
         ] : []),
         { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },

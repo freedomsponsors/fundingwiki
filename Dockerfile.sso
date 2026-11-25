@@ -5,10 +5,27 @@ FROM fundingwiki-app:latest
 WORKDIR /app
 
 COPY apps/mediawiki_auth/ /app/apps/mediawiki_auth/
+COPY apps/issues/serializers.py /app/apps/issues/serializers.py
+COPY apps/issues/admin.py /app/apps/issues/admin.py
+COPY apps/issues/models/__init__.py /app/apps/issues/models/__init__.py
+COPY apps/issues/models/issues.py /app/apps/issues/models/issues.py
+COPY apps/issues/services/issue_discovery_services.py /app/apps/issues/services/issue_discovery_services.py
+COPY apps/issues/services/issue_services.py /app/apps/issues/services/issue_services.py
+COPY apps/issues/services/faiss_services.py /app/apps/issues/services/faiss_services.py
+COPY apps/issues/services/openai_services.py /app/apps/issues/services/openai_services.py
+COPY apps/issues/services/redis_services.py /app/apps/issues/services/redis_services.py
+COPY apps/issues/management/commands/indexIssuesFaiss.py /app/apps/issues/management/commands/indexIssuesFaiss.py
+COPY apps/issues/views/vue_views_api.py /app/apps/issues/views/vue_views_api.py
+COPY apps/issues/views/vue_tech_solution.py /app/apps/issues/views/vue_tech_solution.py
+COPY apps/issues/urls/vue_api.py /app/apps/issues/urls/vue_api.py
+COPY apps/issues/migrations/0008_alter_techsolutioncomment_creationdate.py /app/apps/issues/migrations/0008_alter_techsolutioncomment_creationdate.py
+COPY apps/issues/migrations/0009_merge_ideas_into_issues.py /app/apps/issues/migrations/0009_merge_ideas_into_issues.py
+COPY apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py /app/apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py
 COPY config/urls.py /app/config/urls.py
 COPY config/settings/base.py /app/config/settings/base.py
 COPY statfiles/static/vue/ /app/staticroot/vue/
-COPY templates/vue/index.html /app/templates/vue/index.html
+RUN rm -f /app/apps/issues/models/ideas.py /app/apps/issues/services/idea_services.py /app/apps/issues/management/commands/indexIdeasFaiss.py
+COPY statfiles/static/vue/index.html /app/templates/vue/index.html
 COPY templates/issues/include/navbar_old.html /app/templates/issues/include/navbar_old.html
 COPY templates/issues/include/newnavbar.html /app/templates/issues/include/newnavbar.html
 COPY templates/registration/activate.html /app/templates/registration/activate.html

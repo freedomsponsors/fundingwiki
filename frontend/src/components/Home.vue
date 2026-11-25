@@ -27,7 +27,7 @@
                 </div>
                 <div style="width: 100%;position: relative;">
                     <v-textarea
-                        v-model="idea_content"
+                        v-model="issue_content"
                         color="deep-purple"
                         label="What's on your mind?"
                         rows="3"
@@ -112,12 +112,15 @@
                         </v-btn>
                     </div>
                 </div>
+                <v-alert v-if="errorMessage" type="error" density="compact" class="mt-2">
+                    {{ errorMessage }}
+                </v-alert>
             </div>
         </v-form>
 
         <div v-if="form_success" style="width: 100%;">
             <v-textarea
-                v-model="idea_content"
+                v-model="issue_content"
                 color="deep-purple"
                 label="What's on your mind?"
                 rows="3"
@@ -130,13 +133,13 @@
 
         <div style="width: 100%;">
             <div style="width: 100%;">
-                <MyIdeas :key="myIdeasKey"></MyIdeas>
+                <MyIssues :key="myIssuesKey"></MyIssues>
             </div>
-            <div v-if="ideas_list.length > 0" style="width: 100%;">
-                <div style="width: 100%;margin-top: 60px;border-bottom: 1px solid #efefef;"><h3>Related ideas</h3></div>
+            <div v-if="issues_list.length > 0" style="width: 100%;">
+                <div style="width: 100%;margin-top: 60px;border-bottom: 1px solid #efefef;"><h3>Related issues</h3></div>
                 <div style="width: 100%;">
-                    <div v-for="(idea, index) in ideas_list" :key="index" class="idea_item">
-                        <IdeaItem :item="idea" @delete-idea="loadIdeas"></IdeaItem>
+                    <div v-for="(issue, index) in issues_list" :key="index" class="issue_item">
+                        <IssueItem :item="issue" @delete-issue="loadIssues"></IssueItem>
                     </div>
                 </div>
             </div>
@@ -149,7 +152,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {getCookie, setUserCookie} from '@/utils/cookies.js'
-import {getIdeas, getIdeasInterested, saveIdea, getTagByKeyword} from '@/services/ideas.js'
+import {getIssues, getIssuesInterested, saveIssue, getTagByKeyword} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
 
@@ -157,8 +160,8 @@ import { CdxIcon } from '@wikimedia/codex';
 import { cdxIconBell } from '@wikimedia/codex-icons';
 
 import User from './User.vue'
-import IdeaItem from './IdeaItem.vue'
-import MyIdeas from './MyIdeas.vue'
+import IssueItem from './IssueItem.vue'
+import MyIssues from './MyIssues.vue'
 
 import {imageUrl} from '@/utils/util.js'
 
@@ -184,7 +187,7 @@ const form_language_options = ref([
 
 const is_advanced = ref(false)
 
-const idea_content = ref('')
+const issue_content = ref('')
 
 const title = ref('')
 const tags = ref('')
@@ -192,12 +195,13 @@ const tag_option_list = ref([])
 const language = ref('en')
 
 const loading = ref(false)
+const errorMessage = ref('')
 const isValid = ref(false)
 const form = ref(null)
 const form_success = ref(false)
-const myIdeasKey = ref(0)
+const myIssuesKey = ref(0)
 
-idea_content.value = ''
+issue_content.value = ''
 
 const content_not_empty = [
     value => {
@@ -207,32 +211,33 @@ const content_not_empty = [
 ]
 
 const submitForm = async () => {
-    const content = idea_content.value.trim()
+    const content = issue_content.value.trim()
     const wordCount = content.split(/\s+/).filter(Boolean).length
     if (wordCount === 1) {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '0', search: content } })
         return
     }
 
+    errorMessage.value = ''
     loading.value = true
-    const { valid } = await form.value.validate()
-    if (valid) {
-        let response = await saveIdea(idea_content.value, tag_selected_list.value)
+    try {
+        const { valid } = await form.value.validate()
+        if (!valid) return
 
-        console.log(response)
+        const response = await saveIssue(issue_content.value, tag_selected_list.value)
+        if (response?.result !== 'ok') {
+            throw new Error('Unexpected response while saving issue')
+        }
+
         form_success.value = true
-
-        myIdeasKey.value += 1
-        // ideas_list.value = await getIdeasInterested()
-
-        loading.value = false
-
+        myIssuesKey.value += 1
         router.push({ path: '/issuelist', query: { show_my_new_issue: '1' } })
-        // setTimeout(() => {
-        //     form_success.value = false
-        //     idea_content.value = ''
-        // }, 2000)
-    }else{
+    } catch (error) {
+        console.error('Unable to submit issue', error)
+        errorMessage.value = error?.response?.status === 401
+            ? 'Log in with your MediaWiki account before submitting an issue.'
+            : 'Could not submit the issue. Please try again.'
+    } finally {
         loading.value = false
     }
 }
@@ -250,9 +255,9 @@ const handleTagClear = () => {
     tag_selected_list.value = []
 }
 
-const ideas_list = ref([])
-var loadIdeas = async ()=>{
-    ideas_list.value = await getIdeasInterested()
+const issues_list = ref([])
+var loadIssues = async ()=>{
+    issues_list.value = await getIssuesInterested()
 }
 
 var loadLanguages = async ()=>{
@@ -266,7 +271,7 @@ var loadLanguages = async ()=>{
 
 const is_user_login = ref(false)
 onMounted(async ()=>{
-    loadIdeas()
+    loadIssues()
     is_user_login.value = await isUserLogin()
     setUserCookie()
     loadLanguages()
@@ -288,7 +293,7 @@ const tagSearchByKeyword = async (query) => {
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 </style>

@@ -10,7 +10,8 @@ Any test that touches the DB must be marked with @pytest.mark.django_db.
 import pytest
 from django.contrib.auth import get_user_model
 
-from apps.issues.models.ideas import Ideas, UserIdeaVote
+from apps.mediawiki_auth.models import MWIdentity
+from apps.issues.models import Issue, UserIssueVote
 
 
 @pytest.fixture
@@ -19,48 +20,52 @@ def voter(db):
 
 
 @pytest.fixture
-def idea(db):
-    # No createdByUser — keeps the test off the reputation/UserInfo path.
-    idea = Ideas.newIdea(content='self-host a forum')
-    idea.save()
-    return idea
+def issue(db):
+    item = Issue.newIssueSimple(content='self-host a forum')
+    item.save()
+    return item
 
 
 @pytest.fixture
-def logged_in_client(client, voter):
-    client.force_login(voter)
+def logged_in_client(client, voter, monkeypatch):
+    MWIdentity.objects.create(user=voter, mw_id=1234)
+    monkeypatch.setattr(
+        'apps.mediawiki_auth.middleware._userinfo',
+        lambda cookie_header: {'id': 1234, 'name': voter.username, 'temp': False, 'groups': []},
+    )
+    client.cookies['mediawiki_session'] = 'test-session'
     return client
 
 
-def test_up_vote_increments_score_and_records_vote(logged_in_client, voter, idea):
+def test_up_vote_increments_score_and_records_vote(logged_in_client, voter, issue):
     response = logged_in_client.post(
-        '/vueapi/idea_vote',
-        data={'id': idea.id, 'vote_type': 'up'},
+        '/vueapi/issue_vote',
+        data={'id': issue.id, 'vote_type': 'up'},
         content_type='application/json',
     )
 
     assert response.status_code == 200
     assert response.json() == {'result': 'success'}
 
-    idea.refresh_from_db()
-    assert idea.point == 1
-    assert UserIdeaVote.objects.filter(idea=idea, user=voter, voteType='UP').count() == 1
+    issue.refresh_from_db()
+    assert issue.points == 1
+    assert UserIssueVote.objects.filter(issue=issue, user=voter, voteType='UP').count() == 1
 
 
-def test_up_cancel_reverses_previous_up_vote(logged_in_client, voter, idea):
+def test_up_cancel_reverses_previous_up_vote(logged_in_client, voter, issue):
     logged_in_client.post(
-        '/vueapi/idea_vote',
-        data={'id': idea.id, 'vote_type': 'up'},
+        '/vueapi/issue_vote',
+        data={'id': issue.id, 'vote_type': 'up'},
         content_type='application/json',
     )
 
     response = logged_in_client.post(
-        '/vueapi/idea_vote',
-        data={'id': idea.id, 'vote_type': 'up_cancel'},
+        '/vueapi/issue_vote',
+        data={'id': issue.id, 'vote_type': 'up_cancel'},
         content_type='application/json',
     )
 
     assert response.status_code == 200
-    idea.refresh_from_db()
-    assert idea.point == 0
-    assert not UserIdeaVote.objects.filter(idea=idea, user=voter, voteType='UP').exists()
+    issue.refresh_from_db()
+    assert issue.points == 0
+    assert not UserIssueVote.objects.filter(issue=issue, user=voter, voteType='UP').exists()

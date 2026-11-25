@@ -16,34 +16,33 @@ from django.core.exceptions import ObjectDoesNotExist
 from apps.mediawiki_auth.decorators import requires_identity
 
 
-from apps.issues.services import faiss_services, idea_services, redis_services, openai_services, user_services, wikidata_services
+from apps.issues.services import faiss_services, issue_discovery_services, redis_services, openai_services, user_services, wikidata_services, issue_services
 
 
-class Ideas(APIView):
+class Issues(APIView):
     def get(self, request):
-        ideas = IssueModel.objects.order_by('-creationDate')
+        issues = IssueModel.objects.order_by('-creationDate')
 
         # search by keyword
         search = request.GET.get('search', '')
         if search:
-            ideas = ideas.filter(
+            issues = issues.filter(
                 Q(title__icontains=search) | Q(description__icontains=search)
             )
         
-        ideas = ideas.annotate(solution_count=Count('techsolution'))
+        issues = issues.annotate(solution_count=Count('techsolution'))
 
-        serializer = IssuesSerializer(ideas, many=True)
+        serializer = IssuesSerializer(issues, many=True)
 
         return Response(serializer.data)
 
-    @requires_identity(level='guest', api_only=True)
     def post(self, request):
-        content = request.data.get('idea_content')
+        content = request.data.get('issue_content')
         id = request.data.get('id')
 
         try:
             if id :
-                idea = IssueModel.objects.get(id=id)
+                issue = IssueModel.objects.get(id=id)
 
                 content = content.strip()
                 title_end = min(
@@ -52,32 +51,32 @@ class Ideas(APIView):
                     (content.find('\n') if content.find('\n') != -1 else float('inf'))
                 )
                 if title_end != float('inf'):
-                    idea.title = content[:title_end].strip()
+                    issue.title = content[:title_end].strip()
                     content = content[title_end:].strip()
                 else:
-                    idea.title = content.strip()
+                    issue.title = content.strip()
 
-                idea.description = content
+                issue.description = content
             else:
-                idea = IssueModel.newIssueSimple(content=content)
+                issue = IssueModel.newIssueSimple(content=content)
         except ObjectDoesNotExist:
             return Response({"code": 400, "msg": "record not exist:"+id}, status=400)
 
         mw_user = getattr(request, 'mw_user', None)
         if mw_user:
-            idea.mw_author = mw_user
-            idea.issue_from = 'guest'
+            issue.createdByUser = request.user
+            issue.issue_from = 'guest'
         else:
-            idea.createdByUser = user_services.getAnonymousUser()
-            idea.issue_from = 'anonymous'
+            issue.createdByUser = user_services.getAnonymousUser()
+            issue.issue_from = 'anonymous'
 
-        idea.faiss_id = faiss_services.add_to_faiss(idea.description)
-        idea.save()
+        issue.faiss_id = faiss_services.add_to_faiss(issue.description)
+        issue.save()
 
         # save tags
         tags = request.data.get('tags', [])
         if tags:
-            MultilingualTag.saveTags(tags, idea, bool(id))
+            MultilingualTag.saveTags(tags, issue, bool(id))
 
         # update user embedding
         # TODO: Implement update_user_embedding for MWUser if need it
@@ -89,11 +88,10 @@ class Ideas(APIView):
             user_identify = request.COOKIES.get('user_identify')
             if user_identify:
                 redis_key = 'site_ideas_' + user_identify
-                redis_services.add_to_list(redis_key, idea.id)
+                redis_services.add_to_list(redis_key, issue.id)
                 print(redis_services.get_list(redis_key))
 
-        #create a related idea
-        # idea_services.generate_one_related_ideas(idea)
+        # Related issues can be generated here when that feature is enabled.
 
         result = {
             'result': 'ok'
@@ -114,78 +112,64 @@ class Ideas(APIView):
         }
         return JsonResponse(result)
 
-class IdeasImport(APIView):
+class IssuesImport(APIView):
     def post(self, request):
 
         return Response({})
 
 
-class IdeasMine(APIView):
+class IssuesMine(APIView):
     def get(self, request):
         if request.user.is_authenticated:
-            ideas = IssueModel.objects.filter(createdByUser=request.user).order_by('-creationDate').all()
+            issues = IssueModel.objects.filter(createdByUser=request.user).order_by('-creationDate').all()
         else:
-            ideas = IssueModel.objects.none()
+            issues = IssueModel.objects.none()
             user_identify = request.COOKIES.get('user_identify')
             if user_identify:
                 redis_key = 'site_ideas_' + user_identify
                 idea_ids = redis_services.get_list(redis_key)
-                ideas = IssueModel.objects.filter(id__in=idea_ids).order_by('-creationDate').all()
+                issues = IssueModel.objects.filter(id__in=idea_ids).order_by('-creationDate').all()
 
-        ideas = ideas.annotate(solution_count=Count('techsolution'))
+        issues = issues.annotate(solution_count=Count('techsolution'))
 
-        serializer = IssuesSerializer(ideas, many=True)
+        serializer = IssuesSerializer(issues, many=True)
 
-        # add voted info
-        # check if voted
-        # if request.user.is_authenticated:
-        #     check_vote_user = request.user
-        # else:
-        #     check_vote_user = user_services.getAnonymousUser()
-        # voted_idea_up_ids = idea_services.get_idea_ids_voted_up_by_user(check_vote_user, idea_list=ideas)
-        # voted_idea_down_ids = idea_services.get_idea_ids_voted_down_by_user(check_vote_user, idea_list=ideas)
+        # Add the caller's vote state to every issue.
         for item in serializer.data:
-            _add_vote_info_to_idea(request, item, ideas)
-            # item['is_voted_up'] = item['id'] in voted_idea_up_ids
-            # item['is_voted_down'] = item['id'] in voted_idea_down_ids
+            _add_vote_info_to_issue(request, item, issues)
 
         return Response(serializer.data)
 
 
-class IdeasInterested(APIView):
+class IssuesInterested(APIView):
     def get(self, request):
-        idea_list = []
+        issue_list = []
         if request.user.is_authenticated:
-            idea_list = idea_services.get_user_suggest_ideas(request.user, number=5)
+            issue_list = issue_discovery_services.get_user_suggested_issues(request.user, number=5)
         else:
             user_identify = request.COOKIES.get('user_identify')
-            idea_list = idea_services.get_user_cookie_suggest_ideas(user_identify, number=5)
+            issue_list = issue_discovery_services.get_user_cookie_suggested_issues(user_identify, number=5)
 
-        serializer = IssuesSerializer(idea_list, many=True)
+        if hasattr(issue_list, 'annotate'):
+            issue_list = issue_list.annotate(solution_count=Count('techsolution'))
 
-        # add voted info
-        # check if voted
-        # if request.user.is_authenticated:
-        #     check_vote_user = request.user
-        # else:
-        #     check_vote_user = user_services.getAnonymousUser()
-        # voted_idea_up_ids = idea_services.get_idea_ids_voted_up_by_user(check_vote_user, idea_list=idea_list)
-        # voted_idea_down_ids = idea_services.get_idea_ids_voted_down_by_user(check_vote_user, idea_list=idea_list)
+        serializer = IssuesSerializer(issue_list, many=True)
+
+        # Add the caller's vote state to every issue.
         for item in serializer.data:
-            _add_vote_info_to_idea(request, item, idea_list)
-            # item['is_voted_up'] = item['id'] in voted_idea_up_ids
-            # item['is_voted_down'] = item['id'] in voted_idea_down_ids
+            _add_vote_info_to_issue(request, item, issue_list)
 
         return Response(serializer.data)
 
 
-class IdeasSimilar(APIView):
+class IssuesSimilar(APIView):
     def get(self, request):
         id = request.GET.get('id')
         print(id)
-        idea = IssueModel.objects.get(id=id)
-        ideas_list = idea_services.get_suggest_by_idea(idea, 3)
-        serializer = IssuesSerializer(ideas_list, many=True)
+        issue = IssueModel.objects.get(id=id)
+        issues = issue_discovery_services.get_suggested_issues_by_issue(issue, 3)
+        issues = issues.annotate(solution_count=Count('techsolution'))
+        serializer = IssuesSerializer(issues, many=True)
 
         return Response(serializer.data)
 
@@ -205,32 +189,28 @@ class User(APIView):
 
 @api_view(['POST'])
 @requires_identity(level='guest', api_only=True)
-def idea_vote(request):
-    idea_id = request.data.get('id')
+def issue_vote(request):
+    issue_id = request.data.get('id')
     vote_type = request.data.get('vote_type')
 
-    idea = IssueModel.objects.get(pk=idea_id)
+    issue = IssueModel.objects.get(pk=issue_id)
 
-    mw_user = getattr(request, 'mw_user', None)
-    if mw_user:
-        user = mw_user
-    else:
-        user = user_services.getAnonymousUser()
+    user = request.user if request.user.is_authenticated else user_services.getAnonymousUser()
 
     if vote_type == 'up':
-        idea_services.vote_idea_up(idea, user)
+        issue_services.vote_issue_up(issue, user)
     elif vote_type == 'up_cancel':
-        idea_services.vote_idea_up_cancel(idea, user)
+        issue_services.vote_issue_up_cancel(issue, user)
     elif vote_type == 'up_from_down':
-        idea_services.vote_idea_down_cancel(idea, user)
-        idea_services.vote_idea_up(idea, user)
+        issue_services.vote_issue_down_cancel(issue, user)
+        issue_services.vote_issue_up(issue, user)
     elif vote_type == 'down':
-        idea_services.vote_idea_down(idea, user)
+        issue_services.vote_issue_down(issue, user)
     elif vote_type == 'down_cancel':
-        idea_services.vote_idea_down_cancel(idea, user)
+        issue_services.vote_issue_down_cancel(issue, user)
     elif vote_type == 'down_from_up':
-        idea_services.vote_idea_up_cancel(idea, user)
-        idea_services.vote_idea_down(idea, user)
+        issue_services.vote_issue_up_cancel(issue, user)
+        issue_services.vote_issue_down(issue, user)
 
     result = {
         'result': 'success'
@@ -240,33 +220,33 @@ def idea_vote(request):
 
 
 @api_view(['GET'])
-def get_idea_by_id(request):
+def get_issue_by_id(request):
     id = request.query_params.get('id')
-    idea = IssueModel.objects.filter(id=id).annotate(solution_count=Count('techsolution')).first()
+    issue = IssueModel.objects.filter(id=id).annotate(solution_count=Count('techsolution')).first()
     
-    serializer = IssuesSerializer(idea)
+    serializer = IssuesSerializer(issue)
     serializer_data = serializer.data.copy()
 
-    _add_vote_info_to_idea(request, serializer_data, [idea])
+    _add_vote_info_to_issue(request, serializer_data, [issue])
 
-    serializer_data['count_solution'] = idea.techsolution_set.count()
+    serializer_data['count_solution'] = issue.techsolution_set.count()
 
     return Response(serializer_data)
 
 
-def _add_vote_info_to_idea(request, data, idea_list):
+def _add_vote_info_to_issue(request, data, issue_list):
     if request.user.is_authenticated:
         check_vote_user = request.user
     else:
         check_vote_user = user_services.getAnonymousUser()
 
-    voted_idea_up_ids = idea_services.get_idea_ids_voted_up_by_user(check_vote_user, idea_list=idea_list)
-    voted_idea_down_ids = idea_services.get_idea_ids_voted_down_by_user(check_vote_user, idea_list=idea_list)
+    voted_issue_up_ids = issue_discovery_services.get_issue_ids_voted_up_by_user(check_vote_user, issue_list=issue_list)
+    voted_issue_down_ids = issue_discovery_services.get_issue_ids_voted_down_by_user(check_vote_user, issue_list=issue_list)
 
-    data['is_voted_up'] = data['id'] in voted_idea_up_ids
-    data['is_voted_down'] = data['id'] in voted_idea_down_ids
+    data['is_voted_up'] = data['id'] in voted_issue_up_ids
+    data['is_voted_down'] = data['id'] in voted_issue_down_ids
 
-    vote_ope = idea_services.get_ope_by_up_down_status(data['is_voted_up'], data['is_voted_down'])
+    vote_ope = issue_discovery_services.get_ope_by_up_down_status(data['is_voted_up'], data['is_voted_down'])
     data['vote_up_ope'] = vote_ope['vote_up_ope']
     data['vote_down_ope'] = vote_ope['vote_down_ope']
 

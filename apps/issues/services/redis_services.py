@@ -8,7 +8,6 @@ import hashlib, time, random
 import json
 from django.conf import settings
 
-from apps.issues.models import Ideas
 
 # redis client
 redis_client = redis.StrictRedis(host=settings.REDIS['host'], port=settings.REDIS['port'], db=settings.REDIS['db'], password=settings.REDIS['pass'], decode_responses=True)
