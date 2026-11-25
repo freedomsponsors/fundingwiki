@@ -26,6 +26,9 @@
                     style="background-color: #E1ECF4;"
                 >{{currentEditSolution ? 'Edit' : 'Submit'}} solution</v-btn>
                 <a v-if="currentEditSolution || form_content" @click="form_content='';currentEditSolution=null" style="margin-left: 10px;">Cancel</a>
+                <v-alert v-if="errorMessage" type="error" density="compact" class="mt-2">
+                    {{ errorMessage }}
+                </v-alert>
             </div>
         </div>
     </v-form>
@@ -52,6 +55,7 @@ const isValid = ref(false)
 const form = ref(null)
 const form_success = ref(false)
 const currentEditSolution = ref(null)
+const errorMessage = ref('')
 
 const emit = defineEmits(['submit-success'])
 
@@ -78,22 +82,27 @@ const submitForm = async () => {
         return
     }
 
+    errorMessage.value = ''
     loading.value = true
-    const { valid } = await form.value.validate()
-    if (valid) {
-        const solutionId = currentEditSolution?.value.id ?? null
-        let response = await saveSolution(props.issue.id, form_content.value, solutionId)
-        console.log(response)
-        form_success.value = true
+    try {
+        const { valid } = await form.value.validate()
+        if (!valid) {
+            return
+        }
 
-        loading.value = false
+        const solutionId = currentEditSolution.value?.id ?? null
+        const response = await saveSolution(props.issue.id, form_content.value, solutionId)
+        if (response?.result !== 'ok') {
+            throw new Error('Unexpected response while saving solution')
+        }
 
-        form_success.value = false
         form_content.value = ''
         currentEditSolution.value = null
-
         emit('submit-success')
-    } else {
+    } catch (error) {
+        console.error('Unable to submit solution', error)
+        errorMessage.value = 'Could not submit the solution. Please try again.'
+    } finally {
         loading.value = false
     }
 }
