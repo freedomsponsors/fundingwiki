@@ -12,6 +12,7 @@ from apps.issues.serializers import TechSolutionsSerializer, TechSolutionComment
 from rest_framework.response import Response
 from apps.issues.models import TechSolution as TechSolutionModel, TechSolutionComment as TechSolutionCommentModel
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.issues.services import user_services
 
@@ -93,6 +94,7 @@ class TechSolutionComment(APIView):
             solutionComment = TechSolutionCommentModel()
             solutionComment.content = content
             solutionComment.techSolution_id = solution_id
+            solutionComment.creationDate = timezone.now()
 
             if request.user.is_authenticated:
                 solutionComment.author = request.user
