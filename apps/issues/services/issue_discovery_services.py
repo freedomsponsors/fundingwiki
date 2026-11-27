@@ -82,7 +82,7 @@ def generate_one_related_issue(issue_original):
         return
 
     # save idea
-    issue = Issue.newIssueSimple(content)
+    issue = Issue.newIssueSimple(content, createdByUser=user_services.getOpenaiUser())
     issue.issue_from = 'openai:' + str(issue_original.id)
     issue.faiss_id = faiss_services.add_to_faiss(issue.description)
     issue.createdByUser = user_services.getOpenaiUser()

@@ -13,6 +13,10 @@ urlpatterns = [
     path('kickstart/submit', issue_views.kickstartIssue),
     path('add/', issue_views.addIssueForm),
     path('edit/submit', issue_views.editIssue),
+    path('edit/<int:issue_id>', issue_views.editIssueForm, name='issue_edit'),
+    path('visibility/submit', issue_views.changeIssueVisibility),
+    path('collision/join', issue_views.joinIssueAfterTitleCollision),
+    path('collision/share-project', issue_views.shareProjectAfterTitleCollision),
     path('saveProjectName', issue_views.saveProjectName),
     # Djangology urls
     re_path('(?P<issue_id>\d+)/history', revision_views.IssueHistory.as_view()),
@@ -42,3 +46,9 @@ urlpatterns += [
     path('media/', media_views.MediaList.as_view()),
 ]
 #
+
+# Canonical title URLs; keep the old /title/<name> form as a redirect alias.
+urlpatterns += [
+    path('title/<path:issue_id>', issue_views.viewIssueLegacyTitle),
+    path('<path:issue_id>', issue_views.viewIssue),
+]

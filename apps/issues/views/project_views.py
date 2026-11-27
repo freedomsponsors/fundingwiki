@@ -75,6 +75,8 @@ def edit(request):
     project.description = request.POST.get('description')
     project.homeURL = request.POST.get('homeURL')
     project.language = request.POST.get('language')
+    # Saving an auto-created Project explicitly promotes it into normal listings.
+    project.auto_created = False
     project.save()
     watches = watch_services.find_project_watches(project)
     mail_services.notifyWatchers_project_edited(request.user, project, old_json, watches)
@@ -83,6 +85,6 @@ def edit(request):
 
 
 def list(request):
-    proj_list = Project.objects.all().order_by('name')
+    proj_list = Project.objects.filter(auto_created=False).order_by('name')
     projects = pagina(request, proj_list)
     return render(request, 'issues/project_list.html', {'projects':projects})

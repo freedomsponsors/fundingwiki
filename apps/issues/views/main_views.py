@@ -158,7 +158,7 @@ def login_error(request):
 
 def sitemap(request):
     issues = Issue.objects.all()
-    projects = Project.objects.all()
+    projects = Project.objects.filter(auto_created=False)
     user_infos = UserInfo.objects.select_related('user').all()
     return render(request, 'issues/sitemap.xml',
                               {'issues': issues,

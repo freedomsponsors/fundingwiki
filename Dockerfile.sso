@@ -4,23 +4,40 @@ FROM fundingwiki-app:latest
 
 WORKDIR /app
 
+COPY test_openai.py /app/test_openai.py
+
 COPY apps/mediawiki_auth/ /app/apps/mediawiki_auth/
 COPY apps/issues/serializers.py /app/apps/issues/serializers.py
 COPY apps/issues/admin.py /app/apps/issues/admin.py
 COPY apps/issues/models/__init__.py /app/apps/issues/models/__init__.py
 COPY apps/issues/models/issues.py /app/apps/issues/models/issues.py
 COPY apps/issues/services/issue_discovery_services.py /app/apps/issues/services/issue_discovery_services.py
+COPY apps/issues/services/user_services.py /app/apps/issues/services/user_services.py
 COPY apps/issues/services/issue_services.py /app/apps/issues/services/issue_services.py
+COPY apps/issues/services/mediawiki_issues.py /app/apps/issues/services/mediawiki_issues.py
+COPY apps/issues/utils/mediawiki_titles.py /app/apps/issues/utils/mediawiki_titles.py
+COPY apps/issues/test_mediawiki_integration.py /app/apps/issues/test_mediawiki_integration.py
+COPY apps/issues/tests.py /app/apps/issues/tests.py
 COPY apps/issues/services/faiss_services.py /app/apps/issues/services/faiss_services.py
 COPY apps/issues/services/openai_services.py /app/apps/issues/services/openai_services.py
 COPY apps/issues/services/redis_services.py /app/apps/issues/services/redis_services.py
 COPY apps/issues/management/commands/indexIssuesFaiss.py /app/apps/issues/management/commands/indexIssuesFaiss.py
+COPY apps/issues/management/commands/sync_mediawiki_issues.py /app/apps/issues/management/commands/sync_mediawiki_issues.py
 COPY apps/issues/views/vue_views_api.py /app/apps/issues/views/vue_views_api.py
 COPY apps/issues/views/vue_tech_solution.py /app/apps/issues/views/vue_tech_solution.py
+COPY apps/issues/views/comment_views.py /app/apps/issues/views/comment_views.py
+COPY apps/issues/views/issue_views.py /app/apps/issues/views/issue_views.py
+COPY apps/issues/views/project_views.py /app/apps/issues/views/project_views.py
+COPY apps/issues/views/json_views.py /app/apps/issues/views/json_views.py
+COPY apps/issues/views/main_views.py /app/apps/issues/views/main_views.py
+COPY apps/issues/urls/issue_urls.py /app/apps/issues/urls/issue_urls.py
 COPY apps/issues/urls/vue_api.py /app/apps/issues/urls/vue_api.py
 COPY apps/issues/migrations/0008_alter_techsolutioncomment_creationdate.py /app/apps/issues/migrations/0008_alter_techsolutioncomment_creationdate.py
 COPY apps/issues/migrations/0009_merge_ideas_into_issues.py /app/apps/issues/migrations/0009_merge_ideas_into_issues.py
 COPY apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py /app/apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py
+COPY apps/issues/migrations/0011_issue_mediawiki_page_and_project_auto_created.py /app/apps/issues/migrations/0011_issue_mediawiki_page_and_project_auto_created.py
+COPY apps/issues/migrations/0012_issue_url_slug.py /app/apps/issues/migrations/0012_issue_url_slug.py
+COPY apps/mediawiki_auth/migrations/0003_mwidentity_temporary_name.py /app/apps/mediawiki_auth/migrations/0003_mwidentity_temporary_name.py
 COPY config/urls.py /app/config/urls.py
 COPY config/settings/base.py /app/config/settings/base.py
 COPY statfiles/static/vue/ /app/staticroot/vue/
@@ -28,6 +45,9 @@ RUN rm -f /app/apps/issues/models/ideas.py /app/apps/issues/services/idea_servic
 COPY statfiles/static/vue/index.html /app/templates/vue/index.html
 COPY templates/issues/include/navbar_old.html /app/templates/issues/include/navbar_old.html
 COPY templates/issues/include/newnavbar.html /app/templates/issues/include/newnavbar.html
+COPY templates/issues/issue.html /app/templates/issues/issue.html
+COPY templates/issues/edit_issue.html /app/templates/issues/edit_issue.html
+COPY templates/issues/issue_collision.html /app/templates/issues/issue_collision.html
 COPY templates/registration/activate.html /app/templates/registration/activate.html
 COPY templates/registration/activation_complete.html /app/templates/registration/activation_complete.html
 COPY templates/registration/logout.html /app/templates/registration/logout.html

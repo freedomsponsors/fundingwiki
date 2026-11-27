@@ -27,7 +27,8 @@ def search_issues(project_id=None, project_name=None, search_terms='', is_sponso
         if issue:
             return issue
 
-    issues = Issue.objects.filter(Q(is_feedback=False) | Q(offer__isnull=False)).distinct()
+    issues = Issue.objects.filter(redirectto_issue__isnull=True).filter(
+        Q(is_feedback=False) | Q(offer__isnull=False)).distinct()
     if is_sponsored != None:
         issues = issues.filter(is_sponsored=is_sponsored)
     if project_id:

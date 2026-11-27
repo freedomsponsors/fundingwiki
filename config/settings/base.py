@@ -31,7 +31,8 @@ ALLOWED_HOSTS = [
     '.freedomsponsors.org',
     '192.168.8.101',
     'vue.funding.wiki',
-    'vue.funding.wiki'
+    'vue.funding.wiki',
+    'app',
     'alfinal.eu.pythonanywhere.com',
     '192.243.108.188'
 #    os.getenv('DJANGO_ALLOWED_HOST', 'x.y.z'),
@@ -78,6 +79,7 @@ MEDIAWIKI_API_HOST = config('MEDIAWIKI_API_HOST', default='funding.wiki')
 MEDIAWIKI_COOKIE_PREFIX = config('MEDIAWIKI_COOKIE_PREFIX', default='mediawiki')
 MEDIAWIKI_CACHE_TTL = config('MEDIAWIKI_CACHE_TTL', default=20, cast=int)
 MEDIAWIKI_API_TIMEOUT = config('MEDIAWIKI_API_TIMEOUT', default=2, cast=float)
+MEDIAWIKI_SYNC_SECRET = config('MEDIAWIKI_SYNC_SECRET', default='')
 MEDIAWIKI_ADMIN_GROUP = config('MEDIAWIKI_ADMIN_GROUP', default='sysop')
 MEDIAWIKI_SERVER_URL = config('MEDIAWIKI_SERVER_URL', default='https://funding.wiki')
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

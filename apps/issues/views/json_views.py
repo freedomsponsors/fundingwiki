@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 def project(request):
     if 'query' in request.GET:
         query = request.GET['query']
-        projects = Project.objects.filter(name__istartswith=query)[:5]
+        projects = Project.objects.filter(auto_created=False, name__istartswith=query)[:5]
         result = []
         for project in projects:
             result.append({"id": project.id, "value": project.name})

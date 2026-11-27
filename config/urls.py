@@ -47,6 +47,7 @@ from django.conf.urls.static import static
 # from registration.backends.default.views import RegistrationView
 
 urlpatterns = [
+    path('integrations/mediawiki/issue-event', issue_views.mediawiki_issue_event),
     # The final Vue catch-all also matches /admin, so APPEND_SLASH cannot
     # redirect it automatically. Normalize the Django admin URL explicitly.
     path('admin', RedirectView.as_view(url='/admin/', permanent=True)),
