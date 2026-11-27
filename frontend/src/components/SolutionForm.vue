@@ -101,7 +101,9 @@ const submitForm = async () => {
         emit('submit-success')
     } catch (error) {
         console.error('Unable to submit solution', error)
-        errorMessage.value = 'Could not submit the solution. Please try again.'
+        errorMessage.value = error?.response?.status === 503
+            ? 'Could not create a temporary MediaWiki account. Please try again.'
+            : 'Could not submit the solution. Please try again.'
     } finally {
         loading.value = false
     }

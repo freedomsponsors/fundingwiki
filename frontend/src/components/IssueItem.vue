@@ -18,10 +18,10 @@
         <div style="flex-grow: 1;padding-left: 10px;">
 
             <div v-if="issue.title != issue.description">
-                <a @click="gotoIssueDetail(issue.id)">{{ issue.title }}</a>
+                <a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a>
                 <div style="margin-top: 5px;font-size: 14px;white-space: pre-wrap">{{ issue.description }}</div>
             </div>
-            <div v-else><a @click="gotoIssueDetail(issue.id)">{{ issue.title }}</a></div>
+            <div v-else><a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a></div>
             <div class="issue_tags">
                 <div class="tag_item" v-for="tag in issue.tags" :key="tag.id">
                     <div>{{ tag.title }}</div>
@@ -30,9 +30,9 @@
             </div>
             <div style="display: flex;flex-direction: row-reverse;padding:8px 0">
                 <a @click="getSimilar(issue.id)">Similar issues</a>
-                <div v-if="canDelete" style="margin-right: 10px;">
-                    <a @click="editIssue(issue.id)" style="margin-right:10px">edit</a>
-                    <a @click="deleteIssue(issue.id)">delete</a>
+                <div v-if="issue.edit_link || canDelete" style="margin-right: 10px;">
+                    <a v-if="issue.edit_link" :href="issue.edit_link" style="margin-right:10px">Edit issue</a>
+                    <a v-if="canDelete" @click="deleteIssue(issue.id)">delete</a>
                 </div>
                 <div v-if="issue.createdByUser" style="margin-right: 10px;">{{ issue.createdByUser.username }}</div>
             </div>
@@ -64,10 +64,6 @@ watch(() => props.item, (newVal, oldVal) => {
 const similar_issues_list = ref([])
 const show_similar = ref(false)
 const emit = defineEmits(['delete-issue'])
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
-
 const getSimilar = async (id) => {
     show_similar.value = !show_similar.value
 
@@ -83,9 +79,7 @@ const deleteIssue = async (id)=>{
     }
 }
 
-const editIssue = (id) => {
-    router.push({ path: '/issueadd', query: { editid: id } })
-}
+const issueUrl = (item) => `/issue/${encodeURIComponent((item.title || '').trim().replace(/[\s_]+/g, '_'))}`
 
 const issueVote = async (id, vote_type)=>{
 
@@ -95,9 +89,6 @@ const issueVote = async (id, vote_type)=>{
     issue.value = await getIssueById(id)
 }
 
-let gotoIssueDetail = (id)=>{
-    router.push({ name: 'Issue', params: { id } })
-}
 
 </script>
 

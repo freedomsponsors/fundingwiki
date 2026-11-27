@@ -35,7 +35,7 @@ import SolutionForm from '@/components/SolutionForm.vue'
 import SolutionList from '@/components/SolutionList.vue'
 import { ref, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { getIssueById } from '@/services/issues.js'
+import { getIssueBySlug } from '@/services/issues.js'
 
 const route = useRoute()
 const issueId = route.params.id
@@ -45,7 +45,7 @@ const editingSolution = ref(null)
 const solutionFormAnchor = ref(null)
 
 onMounted(async ()=>{
-    issue.value = await getIssueById(issueId)
+    issue.value = await getIssueBySlug(issueId)
 })
 
 let onDeleteIssues = async ()=>{
@@ -61,7 +61,7 @@ let editProposal = async (solution) => {
 let onSolutionSubmitSuccess = async ()=>{
     // Refresh the issue details after a new solution is submitted
     editingSolution.value = null
-    issue.value = await getIssueById(issueId)
+    issue.value = await getIssueBySlug(issueId)
 }
 </script>
 

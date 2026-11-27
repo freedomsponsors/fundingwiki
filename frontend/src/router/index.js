@@ -6,6 +6,7 @@ import IssueAdd from '@/view/IssueAdd.vue'
 
 const routes = [
   { path: '/', name: 'Home', component: Home },
+  { path: '/issue/edit/:id', name: 'IssueEdit', component: IssueAdd },
   { path: '/issue/:id', name: 'Issue', component: IssueDetail },
   { path: '/issuelist', name: 'IssueList', component: IssueList },
   { path: '/issueadd', name: 'IssueAdd', component: IssueAdd },

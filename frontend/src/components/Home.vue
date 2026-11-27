@@ -234,9 +234,11 @@ const submitForm = async () => {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '1' } })
     } catch (error) {
         console.error('Unable to submit issue', error)
-        errorMessage.value = error?.response?.status === 401
-            ? 'Log in with your MediaWiki account before submitting an issue.'
-            : 'Could not submit the issue. Please try again.'
+        errorMessage.value = error?.response?.status === 503
+            ? 'Could not create a temporary MediaWiki account. Please try again.'
+            : error?.response?.status === 401
+                ? 'Could not verify your MediaWiki account. Please try again.'
+                : 'Could not submit the issue. Please try again.'
     } finally {
         loading.value = false
     }

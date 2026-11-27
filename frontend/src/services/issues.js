@@ -1,12 +1,14 @@
 import {post, get, delete_by_id} from '../utils/request.js'
 
-export async function saveIssue(issue_content, tag_selected_list, id=null) {
+export async function saveIssue(issue_content, tag_selected_list, id=null, title=null, visibility=null) {
     let data = {
         issue_content:issue_content,
         tags: tag_selected_list
     }
     if (id) {
         data.id = id
+        data.title = title
+        data.visibility = visibility
     }
     var response = await post('vueapi/issues', data)
     return response
@@ -43,8 +45,11 @@ export async function issuesVote(id, vote_type) {
 }
 
 export async function getIssueById(id) {
-    var response = await get('vueapi/get_issue_by_id', {id:id})
-    return response
+    return await get('vueapi/get_issue_by_id', {id:id})
+}
+
+export async function getIssueBySlug(slug) {
+    return await get('vueapi/get_issue_by_id', {slug})
 }
 
 export async function getTagByKeyword(keyword) {
