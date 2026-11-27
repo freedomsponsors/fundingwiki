@@ -9,6 +9,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from .middleware import MediaWikiIdentityMiddleware
 from .middleware import _cookie_name
 from .models import MWIdentity
+from apps.issues.models import UserInfo
 from .views import mediawiki_login
 
 
@@ -93,6 +94,16 @@ class MediaWikiIdentityMiddlewareTests(TestCase):
             user = self.resolve("temporary")
         self.assertTrue(user.mw_identity.is_temp)
         self.assertFalse(user.has_usable_password())
+
+    def test_temporary_user_with_zero_mediawiki_id_is_mapped(self):
+        with patch("apps.mediawiki_auth.middleware._userinfo", return_value=
+                   {"id": 0, "name": "~2026-991", "temp": True, "groups": ["user"]}):
+            user = self.resolve("temporary-zero")
+        self.assertTrue(user.is_authenticated)
+        self.assertTrue(user.mw_identity.is_temp)
+        self.assertIsNone(user.mw_identity.mw_id)
+        self.assertEqual(user.mw_identity.mw_temp_name, "~2026-991")
+        self.assertTrue(UserInfo.objects.filter(user=user).exists())
 
     def test_existing_django_account_is_linked_without_losing_its_id(self):
         existing = User.objects.create_user(username="Legacy", password="old-password")

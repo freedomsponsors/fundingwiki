@@ -6,7 +6,8 @@ class MWIdentity(models.Model):
     """MediaWiki identity linked to the existing Django auth user."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                 related_name="mw_identity")
-    mw_id = models.BigIntegerField(unique=True)
+    mw_id = models.BigIntegerField(unique=True, null=True, blank=True)
+    mw_name = models.CharField(max_length=255, unique=True, null=True, blank=True)
     is_temp = models.BooleanField(default=False)
     is_blocked = models.BooleanField(default=False)
     active_before_block = models.BooleanField(null=True, blank=True)
@@ -18,7 +19,7 @@ class MWIdentity(models.Model):
 
     @property
     def mw_temp_name(self):
-        return self.user.username
+        return self.mw_name or self.user.username
 
     def can_create_issue(self): return True
     def can_vote(self): return True

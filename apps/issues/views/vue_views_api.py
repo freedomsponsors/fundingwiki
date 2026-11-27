@@ -16,7 +16,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from apps.mediawiki_auth.decorators import requires_identity
 
 
-from apps.issues.services import faiss_services, issue_discovery_services, redis_services, openai_services, user_services, wikidata_services, issue_services
+from apps.issues.services import faiss_services, issue_discovery_services, redis_services, openai_services, wikidata_services, issue_services
 
 
 class Issues(APIView):
@@ -32,64 +32,76 @@ class Issues(APIView):
         
         issues = issues.annotate(solution_count=Count('techsolution'))
 
-        serializer = IssuesSerializer(issues, many=True)
+        serializer = IssuesSerializer(issues, many=True, context={'request': request})
 
         return Response(serializer.data)
 
+    @method_decorator(requires_identity(level='guest', api_only=True))
     def post(self, request):
         content = request.data.get('issue_content')
         id = request.data.get('id')
 
-        try:
-            if id :
+        if id:
+            try:
                 issue = IssueModel.objects.get(id=id)
+            except ObjectDoesNotExist:
+                return Response({"code": 404, "msg": "Issue not found"}, status=404)
+            if issue.createdByUser_id != request.user.id:
+                return Response({"code": 403, "msg": "You cannot edit this Issue"}, status=403)
+            if issue.mediawiki_page_id:
+                return Response({"result": "mediawiki", "edit_url": issue.mediawiki_edit_url}, status=409)
 
-                content = content.strip()
-                title_end = min(
-                    (content.find('。') if content.find('。') != -1 else float('inf')),
-                    (content.find('.') if content.find('.') != -1 else float('inf')),
-                    (content.find('\n') if content.find('\n') != -1 else float('inf'))
-                )
-                if title_end != float('inf'):
-                    issue.title = content[:title_end].strip()
-                    content = content[title_end:].strip()
-                else:
-                    issue.title = content.strip()
+            title = (request.data.get('title') or issue.title).strip()
+            description = (content or '').strip()
+            visibility = request.data.get('visibility', issue.visibility)
+            if visibility not in dict(IssueModel.VISIBILITY_CHOICES):
+                visibility = issue.visibility
+            old_json = issue.to_json()
+            issue = issue_services.change_existing_issue(
+                issue.id, {'title': title, 'description': description, 'visibility': visibility},
+                None, request.user,
+            )
+            try:
+                from apps.issues.services.mediawiki_issues import PageTitleCollision, create_issue_page
+                create_issue_page(request, issue)
+            except PageTitleCollision as collision:
+                return Response({
+                    'result': 'title_collision', 'page_id': collision.page_id,
+                    'title': collision.title,
+                }, status=409)
+            except Exception as exc:
+                from django.core.exceptions import ValidationError
+                if isinstance(exc, ValidationError):
+                    return Response({'result': 'sync_error', 'message': str(exc)}, status=400)
+                raise
+            ActionLog.log_edit_issue(issue=issue, user=request.user, old_json=old_json)
+            issue.faiss_id = faiss_services.add_to_faiss(issue.description)
+            issue.save(update_fields=['faiss_id'])
+            tags = request.data.get('tags', [])
+            if tags:
+                MultilingualTag.saveTags(tags, issue, True)
+            return Response({
+                'result': 'ok', 'redirect_url': issue.get_view_link(),
+                'issue_link': issue.get_view_link(),
+                'edit_url': issue.mediawiki_edit_url,
+            })
 
-                issue.description = content
-            else:
-                issue = IssueModel.newIssueSimple(content=content)
-        except ObjectDoesNotExist:
-            return Response({"code": 400, "msg": "record not exist:"+id}, status=400)
-
-        mw_user = getattr(request, 'mw_user', None)
-        if mw_user:
-            issue.createdByUser = request.user
-            issue.issue_from = 'guest'
-        else:
-            issue.createdByUser = user_services.getAnonymousUser()
-            issue.issue_from = 'anonymous'
-
+        content = (content or '').strip()
+        issue = IssueModel.newIssueSimple(content=content, createdByUser=request.user)
+        issue.createdByUser = request.user
+        issue.issue_from = 'guest'
         issue.faiss_id = faiss_services.add_to_faiss(issue.description)
         issue.save()
 
-        # save tags
+        # Save tags for a newly created Issue.
         tags = request.data.get('tags', [])
         if tags:
-            MultilingualTag.saveTags(tags, issue, bool(id))
+            MultilingualTag.saveTags(tags, issue, False)
 
         # update user embedding
         # TODO: Implement update_user_embedding for MWUser if need it
         # if mw_user:
         #     faiss_services.update_user_embedding(mw_user)
-
-        # if not authenticated, map to cookie id
-        if not mw_user:
-            user_identify = request.COOKIES.get('user_identify')
-            if user_identify:
-                redis_key = 'site_ideas_' + user_identify
-                redis_services.add_to_list(redis_key, issue.id)
-                print(redis_services.get_list(redis_key))
 
         # Related issues can be generated here when that feature is enabled.
 
@@ -132,7 +144,7 @@ class IssuesMine(APIView):
 
         issues = issues.annotate(solution_count=Count('techsolution'))
 
-        serializer = IssuesSerializer(issues, many=True)
+        serializer = IssuesSerializer(issues, many=True, context={'request': request})
 
         # Add the caller's vote state to every issue.
         for item in serializer.data:
@@ -153,7 +165,7 @@ class IssuesInterested(APIView):
         if hasattr(issue_list, 'annotate'):
             issue_list = issue_list.annotate(solution_count=Count('techsolution'))
 
-        serializer = IssuesSerializer(issue_list, many=True)
+        serializer = IssuesSerializer(issue_list, many=True, context={'request': request})
 
         # Add the caller's vote state to every issue.
         for item in serializer.data:
@@ -169,7 +181,7 @@ class IssuesSimilar(APIView):
         issue = IssueModel.objects.get(id=id)
         issues = issue_discovery_services.get_suggested_issues_by_issue(issue, 3)
         issues = issues.annotate(solution_count=Count('techsolution'))
-        serializer = IssuesSerializer(issues, many=True)
+        serializer = IssuesSerializer(issues, many=True, context={'request': request})
 
         return Response(serializer.data)
 
@@ -195,7 +207,7 @@ def issue_vote(request):
 
     issue = IssueModel.objects.get(pk=issue_id)
 
-    user = request.user if request.user.is_authenticated else user_services.getAnonymousUser()
+    user = request.user
 
     if vote_type == 'up':
         issue_services.vote_issue_up(issue, user)
@@ -221,10 +233,16 @@ def issue_vote(request):
 
 @api_view(['GET'])
 def get_issue_by_id(request):
-    id = request.query_params.get('id')
-    issue = IssueModel.objects.filter(id=id).annotate(solution_count=Count('techsolution')).first()
-    
-    serializer = IssuesSerializer(issue)
+    slug = request.query_params.get('slug')
+    if slug:
+        issue_query = IssueModel.objects.filter(url_slug=slug)
+    else:
+        issue_query = IssueModel.objects.filter(id=request.query_params.get('id'))
+    issue = issue_query.annotate(solution_count=Count('techsolution')).first()
+    if issue is None:
+        return Response({'detail': 'Issue not found'}, status=404)
+
+    serializer = IssuesSerializer(issue, context={'request': request})
     serializer_data = serializer.data.copy()
 
     _add_vote_info_to_issue(request, serializer_data, [issue])
@@ -237,11 +255,11 @@ def get_issue_by_id(request):
 def _add_vote_info_to_issue(request, data, issue_list):
     if request.user.is_authenticated:
         check_vote_user = request.user
+        voted_issue_up_ids = issue_discovery_services.get_issue_ids_voted_up_by_user(check_vote_user, issue_list=issue_list)
+        voted_issue_down_ids = issue_discovery_services.get_issue_ids_voted_down_by_user(check_vote_user, issue_list=issue_list)
     else:
-        check_vote_user = user_services.getAnonymousUser()
-
-    voted_issue_up_ids = issue_discovery_services.get_issue_ids_voted_up_by_user(check_vote_user, issue_list=issue_list)
-    voted_issue_down_ids = issue_discovery_services.get_issue_ids_voted_down_by_user(check_vote_user, issue_list=issue_list)
+        voted_issue_up_ids = ()
+        voted_issue_down_ids = ()
 
     data['is_voted_up'] = data['id'] in voted_issue_up_ids
     data['is_voted_down'] = data['id'] in voted_issue_down_ids

@@ -180,11 +180,3 @@ def getOpenaiUser():
         raise Exception('Openai user not found, please create it with username=Mai and id=2')
     return user
 
-
-# get anonymous user
-def getAnonymousUser():
-    user = User.objects.filter(username='Ana').first()
-    if user is None:
-        raise Exception('Anonymous user not found, please create it with username=Ana and id=3')
-    return user
-

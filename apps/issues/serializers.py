@@ -2,7 +2,6 @@ from rest_framework import serializers
 from apps.issues.models import *
 from django.conf import settings
 from apps.issues.utils.djangology_utils import djangology_url_special_chars
-from apps.issues.services import user_services
 
 
 # This file contains serializers used by Djangology project
@@ -33,25 +32,12 @@ class TechSolutionCommentSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'author', 'creationDate')
 
     def get_if_mine(self, obj):
-            request = self.context.get("request")
-            if request is None:
-                return False
-    
-            if not hasattr(self, "_anon_user_cache"):
-                if request.user.is_authenticated:
-                    self._anon_user_cache = None
-                else:
-                    self._anon_user_cache = user_services.getAnonymousUser()
-    
-            if request.user.is_authenticated:
-                return obj.author_id == request.user.id
-            else:
-                anon_user = self._anon_user_cache
-                return obj.author_id == anon_user.id
+        request = self.context.get("request")
+        return bool(request and request.user.is_authenticated and obj.author_id == request.user.id)
 
 
 class TechSolutionsSerializer(serializers.ModelSerializer):
-    createdByUser = UserSerializer(read_only=True)
+    createdByUser = UserSerializer(read_only=True, allow_null=True)
     techsolutioncomment_set = TechSolutionCommentSerializer(many=True, read_only=True)
     if_mine = serializers.SerializerMethodField()
 
@@ -71,20 +57,7 @@ class TechSolutionsSerializer(serializers.ModelSerializer):
 
     def get_if_mine(self, obj):
         request = self.context.get("request")
-        if request is None:
-            return False
-
-        if not hasattr(self, "_anon_user_cache"):
-            if request.user.is_authenticated:
-                self._anon_user_cache = None
-            else:
-                self._anon_user_cache = user_services.getAnonymousUser()
-
-        if request.user.is_authenticated:
-            return obj.createdByUser_id == request.user.id
-        else:
-            anon_user = self._anon_user_cache
-            return obj.createdByUser_id == anon_user.id
+        return bool(request and request.user.is_authenticated and obj.createdByUser_id == request.user.id)
 
 
 class TechSolutionsHistEventSerializer(serializers.ModelSerializer):
@@ -106,8 +79,10 @@ class IssueSerializer(serializers.ModelSerializer):
 class IssuesSerializer(serializers.ModelSerializer):
     solution_count = serializers.SerializerMethodField()
     point = serializers.IntegerField(source='points', read_only=True)
-    createdByUser = UserSerializer()
+    createdByUser = UserSerializer(read_only=True, allow_null=True)
     tags = serializers.SerializerMethodField()
+    issue_link = serializers.SerializerMethodField()
+    edit_link = serializers.SerializerMethodField()
 
     class Meta:
         model = Issue
@@ -116,6 +91,18 @@ class IssuesSerializer(serializers.ModelSerializer):
     def get_field_names(self, declared_fields, info):
         fields = super().get_field_names(declared_fields, info)
         return fields + [name for name in declared_fields if name not in fields]
+
+    def get_issue_link(self, obj):
+        return obj.get_view_link()
+
+    def get_edit_link(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated or obj.createdByUser_id != request.user.id:
+            return None
+        if obj.mediawiki_page_id:
+            return obj.mediawiki_edit_url
+        from django.urls import reverse
+        return reverse('issue_edit', kwargs={'issue_id': obj.id})
 
     def get_solution_count(self, obj):
         if hasattr(obj, 'solution_count'):

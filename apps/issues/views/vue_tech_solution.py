@@ -13,8 +13,8 @@ from rest_framework.response import Response
 from apps.issues.models import TechSolution as TechSolutionModel, TechSolutionComment as TechSolutionCommentModel
 from django.db.models import Q
 from django.utils import timezone
+from apps.mediawiki_auth.decorators import requires_identity
 
-from apps.issues.services import user_services
 
 class TechSolution(APIView):
     def get(self, request):
@@ -28,6 +28,7 @@ class TechSolution(APIView):
 
         return Response(serializer.data)
 
+    @method_decorator(requires_identity(level='guest', api_only=True))
     def post(self, request):
         issue_id = request.data.get('issue_id')
         content = request.data.get('content')
@@ -46,10 +47,7 @@ class TechSolution(APIView):
         solution.issue_id = issue_id
 
         if not solution_id:
-            if request.user.is_authenticated:
-                solution.createdByUser = request.user
-            else:
-                solution.createdByUser = user_services.getAnonymousUser()
+            solution.createdByUser = request.user
 
         solution.save()
 
@@ -69,6 +67,7 @@ class TechSolutionComment(APIView):
     def get(self, request):
         return Response({})
 
+    @method_decorator(requires_identity(level='guest', api_only=True))
     def post(self, request):
         solution_id = request.data.get('solution_id')
         content = request.data.get('content')
@@ -80,12 +79,7 @@ class TechSolutionComment(APIView):
         if comment_id:
             solutionComment = TechSolutionCommentModel.objects.get(id=comment_id)
 
-            if request.user.is_authenticated:
-                current_user = request.user
-            else:
-                current_user = user_services.getAnonymousUser()
-
-            if solutionComment.author_id != current_user.id:
+            if not request.user.is_authenticated or solutionComment.author_id != request.user.id:
                 return JsonResponse({"result": "fail", "msg": "No permission to edit this comment"}, status=403)
             
             solutionComment.content = content
@@ -95,11 +89,7 @@ class TechSolutionComment(APIView):
             solutionComment.content = content
             solutionComment.techSolution_id = solution_id
             solutionComment.creationDate = timezone.now()
-
-            if request.user.is_authenticated:
-                solutionComment.author = request.user
-            else:
-                solutionComment.author = user_services.getAnonymousUser()
+            solutionComment.author = request.user
 
         solutionComment.save()
 

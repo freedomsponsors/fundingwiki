@@ -55,6 +55,8 @@ The middleware maps MediaWiki's numeric ID to an additive `MWIdentity` one-to-on
 
 Temporary accounts do not exist as MediaWiki identities until MediaWiki creates one, usually on the first edit. Before then, no session identity is returned and Django sees `AnonymousUser`. Once created, `userinfo` returns `temp`; Django marks the profile temporary. MediaWiki 1.46 exposes expiration through `list=allusers&auprop=tempexpired` (see [API:Allusers](https://www.mediawiki.org/wiki/API:Allusers)); run `python manage.py expire_mw_temp_users` periodically to deactivate matching Django users. MediaWiki must also run its own `expireTemporaryAccounts.php` maintenance script for account expiration to happen.
 
+The application does not substitute a seeded Django account for a visitor without a MediaWiki identity. When an anonymous visitor submits an issue, proposal, or Vue comment, the browser first uses MediaWiki's Action API to reserve a temporary username and perform a no-change edit of the wiki's main page. MediaWiki returns a redirect URL to attach the temporary account to the browser session; the client follows it, then retries the FundingWiki write. This keeps MediaWiki's own cookies and per-IP temporary-account throttle tied to the visitor. The no-change edit does not add a wiki revision. The identity decorator rejects requests that still have no MediaWiki identity, and every successful write stores the mapped Django `User` as author.
+
 ## Try it
 
 1. Start MediaWiki Compose, then Django Compose, preserving the existing database volumes. Leave the working Nginx configuration unchanged.

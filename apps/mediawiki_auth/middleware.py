@@ -7,6 +7,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
+from django.db import transaction
 from django.utils.functional import SimpleLazyObject
 
 from .models import MWIdentity
@@ -47,6 +48,8 @@ def _userinfo(cookie_header):
 
 
 def _username(name, mw_id):
+    if not mw_id:
+        return f"mw_temp_{hashlib.sha256(name.encode('utf-8')).hexdigest()[:24]}"
     # Django's stock username validator does not allow MediaWiki's '~' temp prefix.
     candidate = name if re.fullmatch(r"[\w.@+-]+", name, flags=re.UNICODE) else f"mw_{mw_id}"
     if User.objects.filter(username=candidate).exclude(mw_identity__mw_id=mw_id).exists():
@@ -68,13 +71,16 @@ def _resolve(cookie_header):
         return AnonymousUser()
     mw_id = info.get("id")
     is_temp = bool(info.get("temp", False))
-    if info.get("anon") or not mw_id:
+    if info.get("anon") or (not mw_id and not is_temp):
         return AnonymousUser()
     name = info.get("name")
-    if not name or not mw_id:
+    if not name:
         return AnonymousUser()
 
-    profile = MWIdentity.objects.filter(mw_id=mw_id).select_related("user").first()
+    profile_query = MWIdentity.objects.filter(mw_id=mw_id) if mw_id else MWIdentity.objects.filter(mw_name=name)
+    profile = profile_query.select_related("user").first()
+    if profile is None and mw_id:
+        profile = MWIdentity.objects.filter(mw_name=name, is_temp=True).select_related("user").first()
     if profile is None:
         # Preserve existing Django content when its username matches the
         # authenticated MediaWiki name; the numeric MW ID becomes authoritative
@@ -86,7 +92,7 @@ def _resolve(cookie_header):
             user = User.objects.create_user(username=_username(name, mw_id))
         user.set_unusable_password()
         user.save(update_fields=["password"])
-        profile = MWIdentity.objects.create(user=user, mw_id=mw_id, is_temp=is_temp)
+        profile = MWIdentity.objects.create(user=user, mw_id=mw_id or None, mw_name=name, is_temp=is_temp)
 
     user = profile.user
     new_name = _username(name, mw_id)
@@ -107,6 +113,12 @@ def _resolve(cookie_header):
         changed.append("is_superuser")
     blocked = bool(info.get("blockedby"))
     profile_changed = []
+    if profile.mw_name != name:
+        profile.mw_name = name
+        profile_changed.append("mw_name")
+    if mw_id and profile.mw_id != mw_id:
+        profile.mw_id = mw_id
+        profile_changed.append("mw_id")
     if blocked and not profile.is_blocked:
         profile.active_before_block = user.is_active
         profile.is_blocked = True
@@ -128,7 +140,22 @@ def _resolve(cookie_header):
         profile_changed.append("is_temp")
     if profile_changed:
         profile.save(update_fields=profile_changed)
-    return user if user.is_active else AnonymousUser()
+    if not user.is_active:
+        return AnonymousUser()
+    # Temporary MediaWiki accounts use the same Django profile data required
+    # by Issue views and reputation helpers, without creating another identity.
+    from apps.issues.models import UserInfo
+    if not UserInfo.objects.filter(user_id=user.pk).exists():
+        # Serialize first-profile creation per Django user. UserInfo has legacy
+        # duplicate rows, so a database uniqueness constraint cannot be added
+        # until existing profiles are deliberately reconciled.
+        with transaction.atomic():
+            User.objects.select_for_update().only('pk').get(pk=user.pk)
+            if not UserInfo.objects.filter(user_id=user.pk).exists():
+                user_info = UserInfo.newUserInfo(user)
+                user_info.preferred_language_code = settings.LANGUAGE_CODE[:10]
+                user_info.save()
+    return user
 
 
 def _profile_for_request(request):

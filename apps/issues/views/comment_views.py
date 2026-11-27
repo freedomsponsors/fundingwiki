@@ -17,10 +17,10 @@ def addIssueComment(request):
 
     mw_user = getattr(request, 'mw_user', None)
     if mw_user:
-        author = mw_user
+        author = request.user
         # watch_services.watch_issue(mw_user, issue_id, Watch.COMMENTED)
     else:
-        author = user_services.getAnonymousUser()
+        return redirect('/login/')
 
     issue = comment_services.add_comment_to_issue(issue_id, comment_content, author)
     return redirect(issue.get_view_link())

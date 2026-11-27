@@ -38,11 +38,10 @@ def requires_identity(level='guest', api_only=False):
                 if not mw_user:
                     if api_only:
                         return JsonResponse(
-                            {'error': 'Necesitas una cuenta en la wiki para hacer esto'},
+                            {'error': 'MediaWiki identity required'},
                             status=401
                         )
-                    else:
-                        return HttpResponseRedirect('/login/')
+                    return HttpResponseRedirect('/login/')
             return view_func(request, *args, **kwargs)
         return wrapper
     return decorator
