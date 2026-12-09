@@ -2,12 +2,12 @@
     <div style="display: flex;">
         <div>
             <div style="display:flex;flex-direction: column;align-items: center;padding-right:10px;">
-                <a :class="'vote_a ' + (issue.is_voted_up?'voted_link':'')" data-type="up" @click="issueVote(issue.id, issue.vote_up_ope)" href="javascript:;">
-                    <span class="las la-sort-up" style="font-size:26px;"></span>
+                <a :class="'vote_a ' + (issue.is_voted_up?'voted_link':'')" data-type="up" aria-label="Vote up" title="Vote up" @click="issueVote(issue.id, issue.vote_up_ope)" href="javascript:;">
+                    <svg class="vote-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18L12 5 3 14z" /></svg>
                 </a>
                 <div class="vote_points">{{ issue.point }}</div>
-                <a :class="'vote_a ' + (issue.is_voted_down?'voted_link':'')" data-type="down" @click="issueVote(issue.id, issue.vote_down_ope)" href="javascript:;">
-                    <span class="las la-sort-down" style="font-size:26px"></span>
+                <a :class="'vote_a ' + (issue.is_voted_down?'voted_link':'')" data-type="down" aria-label="Vote down" title="Vote down" @click="issueVote(issue.id, issue.vote_down_ope)" href="javascript:;">
+                    <svg class="vote-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-9 9-9-9z" /></svg>
                 </a>
             </div>
             <div class="proposal_box" :class="{ 'has-proposals': proposalCount > 0, 'no-proposals': proposalCount === 0 }">
@@ -104,7 +104,22 @@ color: #888;
     font-size: 28px;
     line-height: 20px;
 }
-.voted_link span{
+.vote_a {
+    display: block;
+    color: #72777d;
+    line-height: 0;
+    cursor: pointer;
+}
+.vote_a:hover {
+    color: #202122;
+}
+.vote-icon {
+    display: block;
+    width: 26px;
+    height: 26px;
+    fill: currentColor;
+}
+.voted_link .vote-icon{
     color:#8DC63F
 }
 .proposal_box{
