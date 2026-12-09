@@ -26,17 +26,14 @@
                     ></v-text-field>
                 </div>
                 <div style="width: 100%;position: relative;">
-                    <v-textarea
-                        v-model="issue_content"
-                        color="deep-purple"
-                        label="What's on your mind?"
+                    <textarea
+                        id="home-issue-content"
+                        :value="issue_content"
                         rows="3"
-                        variant="filled"
-                        auto-grow
                         autofocus
-                        :rules="content_not_empty"
-                        style=""
-                    ></v-textarea>
+                        class="home-prompt"
+                        placeholder="What's on your mind?"
+                    ></textarea>
                     <!-- <v-btn
                         style="position: absolute; right: 8px; bottom: 8px;"
                         :disabled="loading"
@@ -149,15 +146,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {getCookie, setUserCookie} from '@/utils/cookies.js'
 import {getIssues, getIssuesInterested, saveIssue, getTagByKeyword} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
-
-import { CdxIcon } from '@wikimedia/codex';
-import { cdxIconBell } from '@wikimedia/codex-icons';
 
 import User from './User.vue'
 import IssueItem from './IssueItem.vue'
@@ -187,7 +181,7 @@ const form_language_options = ref([
 
 const is_advanced = ref(false)
 
-const issue_content = ref('')
+const issue_content = ref(inject<string>('earlyIssueDraft', ''))
 
 const title = ref('')
 const tags = ref('')
@@ -201,17 +195,15 @@ const form = ref(null)
 const form_success = ref(false)
 const myIssuesKey = ref(0)
 
-issue_content.value = ''
-
-const content_not_empty = [
-    value => {
-        if (value) return true
-        return 'You must write something to submit.'
-    },
-]
-
 const submitForm = async () => {
+    // Keep the prompt as a native textarea; read it only when the user submits.
+    const prompt = document.getElementById('home-issue-content') as HTMLTextAreaElement | null
+    if (prompt) issue_content.value = prompt.value
     const content = issue_content.value.trim()
+    if (!content) {
+        errorMessage.value = 'You must write something to submit.'
+        return
+    }
     const wordCount = content.split(/\s+/).filter(Boolean).length
     if (wordCount === 1) {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '0', search: content } })
@@ -298,4 +290,20 @@ const tagSearchByKeyword = async (query) => {
 .issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
+.home-prompt {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 76px;
+    padding: 20px 16px;
+    resize: vertical;
+    border: 0;
+    border-bottom: 1px solid #a2a9b1;
+    border-radius: 4px 4px 0 0;
+    background: #f5f5f5;
+    color: #202122;
+    font: 16px Arial, sans-serif;
+}
+.home-prompt:focus { outline: 2px solid #36c; outline-offset: 1px; }
+.home-prompt::placeholder { color: #72777d; opacity: 1; }
 </style>

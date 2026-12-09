@@ -65,6 +65,7 @@ Manual setup is possible but not officially supported. See the [Dockerfile](.dev
 ## Deployment
 
 For production deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
+For the repository-specific steps to apply Django, Vue, and Docker changes, see [docs/ejecutar-cambios.md](docs/ejecutar-cambios.md).
 
 ## Development Workflow
 

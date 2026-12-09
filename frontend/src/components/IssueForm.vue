@@ -58,9 +58,6 @@ import {getIssues, getIssuesInterested, saveIssue} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
 
-import { CdxIcon } from '@wikimedia/codex';
-import { cdxIconBell } from '@wikimedia/codex-icons';
-
 import User from '@/components/User.vue'
 import IssueItem from '@/components/IssueItem.vue'
 import MyIssues from '@/components/MyIssues.vue'

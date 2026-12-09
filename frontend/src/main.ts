@@ -1,19 +1,26 @@
 import { createApp } from 'vue'
 import './style.css'
 
-// Vuetify setup
-import 'vuetify/styles'
+// Register only the Vuetify components used by the app instead of shipping the full library.
 import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
+import {
+  VAlert, VBtn, VCard, VCardActions, VCardText, VCardTitle,
+  VDialog, VForm, VIcon, VSelect, VSpacer, VTextarea, VTextField,
+} from 'vuetify/components'
 
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
-
+// The app only uses Element Plus' select and option controls.
+import { ElOption, ElSelect } from 'element-plus'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/option/style/css'
 import App from './App.vue'
 import router from './router'
 
-const vuetify = createVuetify({ components, directives })
+const vuetify = createVuetify({
+  components: {
+    VAlert, VBtn, VCard, VCardActions, VCardText, VCardTitle,
+    VDialog, VForm, VIcon, VSelect, VSpacer, VTextarea, VTextField,
+  },
+})
 
 const app = createApp(App)
 
@@ -21,6 +28,35 @@ const app = createApp(App)
 import ConfirmDialog from './components/common/ConfirmDialog.vue'
 app.component('ConfirmDialog', ConfirmDialog)
 
-import '@wikimedia/codex/dist/codex.style.css';
+app.component('ElOption', ElOption)
+app.component('ElSelect', ElSelect)
 
-app.use(vuetify).use(ElementPlus).use(router).mount('#app')
+async function showAppAfterCoreStyles() {
+  const coreStyles = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="style"][data-core-styles]')
+  if (coreStyles) {
+    await new Promise<void>((resolve) => {
+      if (coreStyles.dataset.loaded === 'true') return resolve()
+      coreStyles.addEventListener('load', () => resolve(), { once: true })
+      coreStyles.addEventListener('error', () => resolve(), { once: true })
+      coreStyles.rel = 'stylesheet'
+      if (coreStyles.sheet) resolve()
+    })
+  }
+
+  app.use(vuetify).use(router)
+  await router.isReady()
+  const earlyIssueDraft = (document.getElementById('initial-home-input') as HTMLTextAreaElement | null)?.value ?? ''
+  app.provide('earlyIssueDraft', earlyIssueDraft)
+  app.mount('#app')
+
+  // Vector and Codex layout styles are non-critical for the initial home form.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const vectorStyles = document.createElement('link')
+    vectorStyles.rel = 'stylesheet'
+    vectorStyles.href = '/w/load.php?modules=skins.vector.styles%7Cext.LayoutExport.codex.styles&only=styles&skin=vector-2022'
+    vectorStyles.onerror = () => console.error('Could not load Vector 2022 styles from MediaWiki ResourceLoader.')
+    document.head.appendChild(vectorStyles)
+  }))
+}
+
+void showAppAfterCoreStyles()

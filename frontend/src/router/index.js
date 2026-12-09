@@ -1,15 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Home from '@/components/Home.vue'
-import IssueDetail from '@/view/IssueDetail.vue'
-import IssueList from '@/view/IssueList.vue'
-import IssueAdd from '@/view/IssueAdd.vue'
 
 const routes = [
-  { path: '/', name: 'Home', component: Home },
-  { path: '/issue/edit/:id', name: 'IssueEdit', component: IssueAdd },
-  { path: '/issue/:id', name: 'Issue', component: IssueDetail },
-  { path: '/issuelist', name: 'IssueList', component: IssueList },
-  { path: '/issueadd', name: 'IssueAdd', component: IssueAdd },
+  { path: '/', name: 'Home', component: () => import('@/components/Home.vue') },
+  { path: '/issue/edit/:id', name: 'IssueEdit', component: () => import('@/view/IssueAdd.vue') },
+  { path: '/issue/:id', name: 'Issue', component: () => import('@/view/IssueDetail.vue') },
+  { path: '/issuelist', name: 'IssueList', component: () => import('@/view/IssueList.vue') },
+  { path: '/issueadd', name: 'IssueAdd', component: () => import('@/view/IssueAdd.vue') },
 ]
 
 const router = createRouter({
