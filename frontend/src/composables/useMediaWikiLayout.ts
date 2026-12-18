@@ -46,7 +46,8 @@ function delay(milliseconds: number) {
 
 /** Read the skin layout exposed by the MediaWiki LayoutExport action API. */
 export function useMediaWikiLayout(options: { api?: string; title?: string | null } = {}) {
-  const api = options.api || import.meta.env.VITE_MEDIAWIKI_API_URL || '/w/api.php'
+  const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
+  const api = options.api || new URL('api.php', new URL(mediaWikiBaseUrl, window.location.origin)).toString()
   const layout = ref<MediaWikiLayout | null>(null)
   const loading = ref(false)
   const error = ref<Error | null>(null)
@@ -61,7 +62,7 @@ export function useMediaWikiLayout(options: { api?: string; title?: string | nul
       const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
       try {
         const response = await fetch(url, {
-          credentials: 'same-origin',
+          credentials: 'include',
           signal: controller.signal,
         })
         const body = await response.text()

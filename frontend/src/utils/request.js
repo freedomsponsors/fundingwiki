@@ -32,7 +32,8 @@ async function post(url, data) {
 }
 
 async function createMediaWikiTemporaryAccount() {
-    const apiUrl = import.meta.env.VITE_MEDIAWIKI_API_URL || '/w/api.php'
+    const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
+    const apiUrl = new URL('api.php', new URL(mediaWikiBaseUrl, window.location.origin)).toString()
 
     const mwRequest = async (method, values) => {
         const options = { method, credentials: 'include' }

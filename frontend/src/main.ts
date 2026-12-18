@@ -53,7 +53,14 @@ async function showAppAfterCoreStyles() {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const vectorStyles = document.createElement('link')
     vectorStyles.rel = 'stylesheet'
-    vectorStyles.href = '/w/load.php?modules=skins.vector.styles%7Cext.LayoutExport.codex.styles&only=styles&skin=vector-2022'
+    const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
+    const loadUrl = new URL('load.php', new URL(mediaWikiBaseUrl, window.location.origin))
+    loadUrl.search = new URLSearchParams({
+      modules: 'skins.vector.styles|ext.LayoutExport.codex.styles',
+      only: 'styles',
+      skin: 'vector-2022',
+    }).toString()
+    vectorStyles.href = loadUrl.toString()
     vectorStyles.onerror = () => console.error('Could not load Vector 2022 styles from MediaWiki ResourceLoader.')
     document.head.appendChild(vectorStyles)
   }))
