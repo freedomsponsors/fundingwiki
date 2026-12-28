@@ -37,7 +37,15 @@ export default defineConfig(({ mode }) => {
         '/vueapi': {
           target: 'http://localhost:8000',
           changeOrigin: true
-        }
+        },
+        '/w/': {
+          target: 'https://funding.wiki',
+          changeOrigin: true
+        },
+        '/doc/': {
+          target: 'https://funding.wiki',
+          changeOrigin: true
+        } 
       },
     }
   }
