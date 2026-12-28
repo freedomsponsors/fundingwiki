@@ -428,6 +428,11 @@ class Tag(models.Model):
 # This will be created along with the first Offer
 class Issue(models.Model):
     project = models.ForeignKey(Project, null=True, blank=True, on_delete=models.DO_NOTHING)
+    projects = models.ManyToManyField(
+        Project,
+        blank=True,
+        related_name='issues',
+    )
     redirectto_issue = models.ForeignKey('Issue', null=True, blank=True, on_delete=models.SET_NULL, related_name='merged_issues')
     key = models.CharField(max_length=30, null=True, blank=True)
     title = models.CharField(max_length=400)
