@@ -48,7 +48,7 @@
                         <v-icon size="24" color="grey-darken-1">las la-arrow-circle-up</v-icon>
                     </v-btn> -->
                 </div>
-                <div v-if="!is_advanced" class="form_tag">
+                <div v-if="is_advanced" class="form_tag">
                     <el-select
                         v-model="tag_value"
                         multiple
