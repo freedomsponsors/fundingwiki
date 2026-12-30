@@ -1,3 +1,4 @@
+import { mediaWikiUrl } from '../utils/mediawiki'
 import { ref, type InjectionKey } from 'vue'
 
 export const MEDIAWIKI_LAYOUT_PARTS = [
@@ -46,8 +47,7 @@ function delay(milliseconds: number) {
 
 /** Read the skin layout exposed by the MediaWiki LayoutExport action API. */
 export function useMediaWikiLayout(options: { api?: string; title?: string | null } = {}) {
-  const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
-  const api = options.api || new URL('api.php', new URL(mediaWikiBaseUrl, window.location.origin)).toString()
+  const api = options.api || mediaWikiUrl('api.php').toString()
   const layout = ref<MediaWikiLayout | null>(null)
   const loading = ref(false)
   const error = ref<Error | null>(null)

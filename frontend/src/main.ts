@@ -1,3 +1,4 @@
+import { mediaWikiUrl } from './utils/mediawiki'
 import { createApp } from 'vue'
 import './style.css'
 
@@ -53,8 +54,7 @@ async function showAppAfterCoreStyles() {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const vectorStyles = document.createElement('link')
     vectorStyles.rel = 'stylesheet'
-    const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
-    const loadUrl = new URL('load.php', new URL(mediaWikiBaseUrl, window.location.origin))
+    const loadUrl = mediaWikiUrl('load.php')
     loadUrl.search = new URLSearchParams({
       modules: 'skins.vector.styles|ext.LayoutExport.codex.styles',
       only: 'styles',

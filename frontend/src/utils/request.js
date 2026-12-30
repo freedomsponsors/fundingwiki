@@ -1,3 +1,4 @@
+import { mediaWikiUrl } from './mediawiki'
 import axios from 'axios'
 import { getCookie } from './cookies'
 
@@ -32,8 +33,7 @@ async function post(url, data) {
 }
 
 async function createMediaWikiTemporaryAccount() {
-    const mediaWikiBaseUrl = import.meta.env.VITE_MEDIAWIKI_BASE_URL
-    const apiUrl = new URL('api.php', new URL(mediaWikiBaseUrl, window.location.origin)).toString()
+    const apiUrl = mediaWikiUrl('api.php').toString()
 
     const mwRequest = async (method, values) => {
         const options = { method, credentials: 'include' }

@@ -95,8 +95,7 @@ class Issues(APIView):
         issue = IssueModel.newIssueSimple(content=content, createdByUser=request.user)
         issue.createdByUser = request.user
         issue.issue_from = 'guest'
-        # issue.faiss_id = faiss_services.add_to_faiss(issue.description)
-        issue.faiss_id = -1
+        issue.faiss_id = faiss_services.add_to_faiss(issue.description)
         issue.save()
 
         if issue.project_id:
