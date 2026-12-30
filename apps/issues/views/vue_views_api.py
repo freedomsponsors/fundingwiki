@@ -21,7 +21,12 @@ from apps.issues.services import faiss_services, issue_discovery_services, redis
 
 class Issues(APIView):
     def get(self, request):
-        issues = IssueModel.objects.order_by('-creationDate')
+        issues = (
+            IssueModel.objects
+            .select_related('createdByUser')
+            .prefetch_related('projects')
+            .order_by('-creationDate')
+        )
 
         # search by keyword
         search = request.GET.get('search', '')
@@ -90,8 +95,12 @@ class Issues(APIView):
         issue = IssueModel.newIssueSimple(content=content, createdByUser=request.user)
         issue.createdByUser = request.user
         issue.issue_from = 'guest'
-        issue.faiss_id = faiss_services.add_to_faiss(issue.description)
+        # issue.faiss_id = faiss_services.add_to_faiss(issue.description)
+        issue.faiss_id = -1
         issue.save()
+
+        if issue.project_id:
+            issue.projects.add(issue.project)
 
         # Save tags for a newly created Issue.
         tags = request.data.get('tags', [])

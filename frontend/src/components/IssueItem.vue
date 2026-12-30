@@ -16,18 +16,29 @@
             </div>
         </div>
         <div style="flex-grow: 1;padding-left: 10px;">
-
-            <div v-if="issue.title != issue.description">
-                <a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a>
-                <div style="margin-top: 5px;font-size: 14px;white-space: pre-wrap">{{ issue.description }}</div>
-            </div>
-            <div v-else><a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a></div>
-            <div class="issue_tags">
-                <div class="tag_item" v-for="tag in issue.tags" :key="tag.id">
-                    <div>{{ tag.title }}</div>
-                    <div style="color:#999">{{ tag.description }}</div>
+            <div style="display: flex;justify-content: space-between;">
+                <div>
+                    <div v-if="issue.title != issue.description">
+                        <a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a>
+                        <div style="margin-top: 5px;font-size: 14px;white-space: pre-wrap">{{ issue.description }}</div>
+                    </div>
+                    <div v-else><a :href="issue.issue_link || issueUrl(issue)">{{ issue.title }}</a></div>
+                    <div class="issue_tags">
+                        <div class="tag_item" v-for="tag in issue.tags" :key="tag.id">
+                            <div>{{ tag.title }}</div>
+                            <div style="color:#999">{{ tag.description }}</div>
+                        </div>
+                    </div>
+                </div>
+                <!--projects-->
+                <div>
+                    <div v-if="issue.projects && issue.projects.length > 1">
+                        <div class="project_item" v-for="p in issue.projects" :key="p.id">{{ p.name }}</div>
+                    </div>
                 </div>
             </div>
+
+            <!--bottom links-->
             <div style="display: flex;flex-direction: row-reverse;padding:8px 0">
                 <a @click="getSimilar(issue.id)">Similar issues</a>
                 <div v-if="issue.edit_link || canDelete" style="margin-right: 10px;">
@@ -143,5 +154,12 @@ color: #888;
     background-color: #efefef;
     padding: 5px 10px;
     border-radius: 5px;
+}
+.project_item{
+    background-color: #efefef;
+    padding: 5px 10px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+    width: fit-content;
 }
 </style>

@@ -11,6 +11,19 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'email']
 
 
+class ProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Project
+        fields = (
+            'id',
+            'name',
+            'description',
+            'homeURL',
+            'trackerURL',
+            'image3x1',
+        )
+
+
 class MediaSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -80,6 +93,7 @@ class IssuesSerializer(serializers.ModelSerializer):
     solution_count = serializers.SerializerMethodField()
     point = serializers.IntegerField(source='points', read_only=True)
     createdByUser = UserSerializer(read_only=True, allow_null=True)
+    projects = ProjectSerializer(many=True, read_only=True)
     tags = serializers.SerializerMethodField()
     issue_link = serializers.SerializerMethodField()
     edit_link = serializers.SerializerMethodField()
