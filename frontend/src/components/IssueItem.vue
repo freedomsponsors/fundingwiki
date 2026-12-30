@@ -32,8 +32,10 @@
                 </div>
                 <!--projects-->
                 <div>
-                    <div v-if="issue.projects && issue.projects.length > 1">
-                        <div class="project_item" v-for="p in issue.projects" :key="p.id">{{ p.name }}</div>
+                    <div v-if="issue.projects">
+                        <template v-for="p in issue.projects" :key="p.id">
+                            <div v-if="p.issues_count > 1" class="project_item">{{ p.name }}</div>
+                        </template>
                     </div>
                 </div>
             </div>

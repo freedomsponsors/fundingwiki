@@ -11,7 +11,7 @@ from apps.issues.models import Issue as IssueModel
 from apps.issues.serializers import IssuesSerializer
 from rest_framework.response import Response
 from apps.issues.models import *
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Prefetch
 from django.core.exceptions import ObjectDoesNotExist
 from apps.mediawiki_auth.decorators import requires_identity
 
@@ -24,7 +24,10 @@ class Issues(APIView):
         issues = (
             IssueModel.objects
             .select_related('createdByUser')
-            .prefetch_related('projects')
+            .prefetch_related(Prefetch(
+                'projects',
+                queryset=Project.objects.annotate(issues_count=Count('issues')),
+            ))
             .order_by('-creationDate')
         )
 

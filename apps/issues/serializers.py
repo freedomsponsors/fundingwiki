@@ -12,16 +12,23 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    issues_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Project
         fields = (
             'id',
             'name',
+            'issues_count',
             'description',
             'homeURL',
             'trackerURL',
             'image3x1',
         )
+
+    def get_issues_count(self, obj):
+        issues_count = getattr(obj, 'issues_count', None)
+        return issues_count if issues_count is not None else obj.issues.count()
 
 
 class MediaSerializer(serializers.ModelSerializer):
