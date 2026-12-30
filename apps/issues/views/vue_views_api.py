@@ -41,8 +41,10 @@ class Issues(APIView):
         issues = issues.annotate(solution_count=Count('techsolution'))
 
         serializer = IssuesSerializer(issues, many=True, context={'request': request})
+        issue_data = serializer.data
+        _add_vote_info_to_issues(request, issue_data)
 
-        return Response(serializer.data)
+        return Response(issue_data)
 
     @method_decorator(requires_identity(level='guest', api_only=True))
     def post(self, request):
@@ -278,6 +280,29 @@ def _add_vote_info_to_issue(request, data, issue_list):
     vote_ope = issue_discovery_services.get_ope_by_up_down_status(data['is_voted_up'], data['is_voted_down'])
     data['vote_up_ope'] = vote_ope['vote_up_ope']
     data['vote_down_ope'] = vote_ope['vote_down_ope']
+
+
+def _add_vote_info_to_issues(request, data):
+    issue_ids = [item['id'] for item in data]
+    if request.user.is_authenticated:
+        voted_issue_up_ids = set(UserIssueVote.objects.filter(
+            user=request.user, voteType='UP', issue_id__in=issue_ids,
+        ).values_list('issue_id', flat=True))
+        voted_issue_down_ids = set(UserIssueVote.objects.filter(
+            user=request.user, voteType='DOWN', issue_id__in=issue_ids,
+        ).values_list('issue_id', flat=True))
+    else:
+        voted_issue_up_ids = set()
+        voted_issue_down_ids = set()
+
+    for item in data:
+        item['is_voted_up'] = item['id'] in voted_issue_up_ids
+        item['is_voted_down'] = item['id'] in voted_issue_down_ids
+        vote_ope = issue_discovery_services.get_ope_by_up_down_status(
+            item['is_voted_up'], item['is_voted_down'],
+        )
+        item['vote_up_ope'] = vote_ope['vote_up_ope']
+        item['vote_down_ope'] = vote_ope['vote_down_ope']
 
 
 @api_view(['GET'])
