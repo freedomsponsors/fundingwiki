@@ -40,11 +40,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true
         },
         ...(mediaWikiProxyTarget ? {
-          '/w/api.php': {
+          '/w/': {
             target: mediaWikiProxyTarget,
             changeOrigin: true,
           },
-          '/w/load.php': {
+          '/doc/': {
             target: mediaWikiProxyTarget,
             changeOrigin: true,
           },
