@@ -37,6 +37,7 @@ COPY apps/issues/migrations/0009_merge_ideas_into_issues.py /app/apps/issues/mig
 COPY apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py /app/apps/issues/migrations/0010_issue_mw_author_issuecomment_mw_author_and_more.py
 COPY apps/issues/migrations/0011_issue_mediawiki_page_and_project_auto_created.py /app/apps/issues/migrations/0011_issue_mediawiki_page_and_project_auto_created.py
 COPY apps/issues/migrations/0012_issue_url_slug.py /app/apps/issues/migrations/0012_issue_url_slug.py
+COPY apps/issues/migrations/0013_issue_projects.py /app/apps/issues/migrations/0013_issue_projects.py
 COPY apps/mediawiki_auth/migrations/0003_mwidentity_temporary_name.py /app/apps/mediawiki_auth/migrations/0003_mwidentity_temporary_name.py
 COPY config/urls.py /app/config/urls.py
 COPY config/settings/base.py /app/config/settings/base.py
