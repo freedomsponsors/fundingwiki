@@ -236,7 +236,7 @@ A single User can hold multiple roles simultaneously.
 | Issues: belong to more than one Project           | ❌ Pending      |
 | Issues: edit history                              | 🔄 In progress |
 | Issues: private/public toggle                     | ❌ Pending      |
-| Ideas merged into Issues                          | ❌ Pending      |
+| Issue model consolidation                        | ✅ Complete     |
 | Reputation system                                 | ✅ Done         |
 | Badges system                                     | ❌ Pending      |
 | Wiki (Issue & Project)                            | ❌ Pending      |

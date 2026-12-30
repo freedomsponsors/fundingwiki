@@ -16,6 +16,7 @@ import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+SECRET_KEY = config('SECRET_KEY')
 # PROJECT_DIR = BASE_DIR.child('apps')
 
 # Quick-start development settings - unsuitable for production
@@ -30,7 +31,10 @@ ALLOWED_HOSTS = [
     '.freedomsponsors.org',
     '192.168.8.101',
     'vue.funding.wiki',
-    'vue.funding.wiki'
+    'vue.funding.wiki',
+    'app',
+    'alfinal.eu.pythonanywhere.com',
+    '192.243.108.188'
 #    os.getenv('DJANGO_ALLOWED_HOST', 'x.y.z'),
 ]
 
@@ -45,6 +49,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'apps.issues',
     'apps.frespo_currencies',
+    'apps.mediawiki_auth',
     'rest_framework',
     'registration',
     'django.contrib.sites',  # Required!
@@ -57,13 +62,29 @@ ACCOUNT_ACTIVATION_DAYS = 1
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.mediawiki_auth.middleware.MediaWikiIdentityMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# MediaWiki session delegation (no Django login session is trusted).
+MEDIAWIKI_INTERNAL_API_URL = config(
+    'MEDIAWIKI_INTERNAL_API_URL', default='http://mediawiki/api.php')
+MEDIAWIKI_API_HOST = config('MEDIAWIKI_API_HOST', default='funding.wiki')
+MEDIAWIKI_COOKIE_PREFIX = config('MEDIAWIKI_COOKIE_PREFIX', default='mediawiki')
+MEDIAWIKI_CACHE_TTL = config('MEDIAWIKI_CACHE_TTL', default=20, cast=int)
+MEDIAWIKI_API_TIMEOUT = config('MEDIAWIKI_API_TIMEOUT', default=2, cast=float)
+MEDIAWIKI_SYNC_SECRET = config('MEDIAWIKI_SYNC_SECRET', default='')
+MEDIAWIKI_ADMIN_GROUP = config('MEDIAWIKI_ADMIN_GROUP', default='sysop')
+MEDIAWIKI_SERVER_URL = config('MEDIAWIKI_SERVER_URL', default='https://funding.wiki')
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    list(globals().get('CSRF_TRUSTED_ORIGINS', [])) + [MEDIAWIKI_SERVER_URL]))
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
@@ -111,6 +132,15 @@ DATABASES = {
     }
 }
 
+# Shared by production and local settings; template tags import Redis-backed
+# language services during Django's system checks.
+REDIS = {
+    'host': config('REDIS_HOST', 'localhost'),
+    'port': config('REDIS_PORT', '6379', cast=int),
+    'db': config('REDIS_DB', '0', cast=int),
+    'pass': config('REDIS_PASS', ''),
+}
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
@@ -151,6 +181,10 @@ STATICFILES_DIRS = [
     BASE_DIR / "statfiles/" / "static",
     BASE_DIR / "statfiles/" / "dist"
 ]
+
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STATIC_ROOT = BASE_DIR / 'staticroot'
+
 
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_ROOT_URL = '/media'

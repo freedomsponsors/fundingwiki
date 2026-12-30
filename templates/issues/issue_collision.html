@@ -1,0 +1,31 @@
+{% load i18n %}
+<!doctype html>
+<html><head><title>{% trans "Issue title already exists" %}</title></head><body>
+  <h1>{% trans "This title already exists" %}</h1>
+  <p>{% blocktrans with title=page_title %}MediaWiki already has a page titled “{{ title }}”. Choose how you want to continue.{% endblocktrans %}</p>
+  {% if existing_issue %}
+    <p><a href="{{ existing_issue.get_view_link }}">{{ existing_issue.title }}</a></p>
+    <h2>{% trans "Join the existing issue" %}</h2>
+    <p>{% trans "Add your issue title and description as a comment to the existing issue?" %}</p>
+    <form method="post" action="/issue/collision/join">
+      {% csrf_token %}
+      <input type="hidden" name="issue_id" value="{{ issue.id }}">
+      <input type="hidden" name="existing_issue_id" value="{{ existing_issue.id }}">
+      <button type="submit">{% trans "Add as a comment" %}</button>
+    </form>
+    <h2>{% trans "Share the project" %}</h2>
+    <p>{% trans "Keep both issues independent, use the existing project, and give your issue a different title." %}</p>
+    {% if title_error %}<p>{% trans "Enter a different title." %}</p>{% endif %}
+    <form method="post" action="/issue/collision/share-project">
+      {% csrf_token %}
+      <input type="hidden" name="issue_id" value="{{ issue.id }}">
+      <input type="hidden" name="existing_issue_id" value="{{ existing_issue.id }}">
+      <label for="new-title">{% trans "New, more specific title" %}</label>
+      <input id="new-title" name="title" value="{{ issue.title }}" required>
+      <button type="submit">{% trans "Share project and continue" %}</button>
+    </form>
+  {% else %}
+    <p>{% trans "This page is not linked to an Issue in Wikifunding." %}</p>
+  {% endif %}
+  <p><a href="{% url 'issue_edit' issue.id %}">{% trans "Change the title to make it more specific" %}</a></p>
+</body></html>

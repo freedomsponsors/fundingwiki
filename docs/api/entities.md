@@ -72,7 +72,7 @@ An initiative that groups related Issues under a shared goal. Projects can recei
 
 ## Issue
 
-The central entity of FundingWiki. An Issue is any text from which an actionable, potentially fundable task can be extracted. This includes problems, feature requests, questions, ideas, and concerns — all unified under this entity (previously split into "Issue" and "Idea").
+The central entity of FundingWiki. An Issue is any text from which an actionable, potentially fundable task can be extracted. This includes problems, feature requests, questions, ideas, and concerns — all represented by this entity.
 
 | Attribute    | Type     | Description                                                      |
 |--------------|----------|------------------------------------------------------------------|
@@ -85,7 +85,7 @@ The central entity of FundingWiki. An Issue is any text from which an actionable
 | language     | string?  | Content language code                                            |
 | points       | integer  | Community vote score                                             |
 | isPrivate    | boolean  | Whether the Issue is private (default: false; user can toggle)   |
-| ideaFrom     | string?  | Source/origin if the Issue originated as an idea or external input |
+| issueFrom    | string?  | Source/origin if the Issue originated as external input |
 | createdBy    | User     | The Entrepreneur who created this Issue                              |
 
 **Projects:** An Issue can belong to **more than one Project** (many-to-many).

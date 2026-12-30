@@ -6,6 +6,7 @@ from django.contrib.auth.models import User, AnonymousUser
 import hashlib, time, random
 
 from apps.issues.utils.djangology_utils import djangology_quote
+from apps.issues.utils.mediawiki_titles import canonical_title
 from apps.issues.utils.frespo_utils import get_or_none, strip_protocol, as_time_string
 from social.apps.django_app.default.models import UserSocialAuth
 # from django.utils.http import urlquote
@@ -133,7 +134,9 @@ def gravatar_url_big(self):
 
 
 def getUserInfo(self):
-    return get_or_none(UserInfo, user=self)
+    # UserInfo is historically a ForeignKey, so older data may contain
+    # duplicates. Keep the most recently updated profile as the active one.
+    return UserInfo.objects.filter(user=self).order_by('-date_last_updated', '-pk').first()
 
 
 def addReputation(self, reputation=1):
@@ -356,7 +359,7 @@ def upload_issue_image(project, filename):
 # Precisa ter algum tipo de validação que minimize o cadastro de projetos duplicados.
 # @Auditable
 class Project(models.Model):
-    name = models.CharField(max_length=200, unique=True)
+    name = models.CharField(max_length=400, unique=True)
     description = models.TextField(null=True, blank=True)
     createdByUser = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     redirectto_project = models.ForeignKey("Project", null=True, on_delete=models.DO_NOTHING)
@@ -365,9 +368,10 @@ class Project(models.Model):
     trackerURL = models.URLField(null=True, blank=True)
     image3x1 = models.ImageField(null=True, blank=True, upload_to=upload_project_image)
     language = models.CharField(max_length=5, default='')
+    auto_created = models.BooleanField(default=False)
 
     @classmethod
-    def newProject(cls, name, createdByUser, homeURL, trackerURL, language='en'):
+    def newProject(cls, name, createdByUser, homeURL, trackerURL, language='en', auto_created=False):
         project = cls()
         project.name = name
         project.creationDate = timezone.now()
@@ -375,6 +379,7 @@ class Project(models.Model):
         project.homeURL = homeURL
         project.trackerURL = trackerURL
         project.language = language
+        project.auto_created = auto_created
         return project
 
     def __str__(self):
@@ -423,10 +428,18 @@ class Tag(models.Model):
 # This will be created along with the first Offer
 class Issue(models.Model):
     project = models.ForeignKey(Project, null=True, blank=True, on_delete=models.DO_NOTHING)
+    projects = models.ManyToManyField(
+        Project,
+        blank=True,
+        related_name='issues',
+    )
+    redirectto_issue = models.ForeignKey('Issue', null=True, blank=True, on_delete=models.SET_NULL, related_name='merged_issues')
     key = models.CharField(max_length=30, null=True, blank=True)
     title = models.CharField(max_length=400)
+    url_slug = models.CharField(max_length=500, unique=True, blank=True)
     description = models.TextField(null=True, blank=True)
-    createdByUser = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    createdByUser = models.ForeignKey(User, null=True, blank=True, on_delete=models.DO_NOTHING)
+    mw_author = models.ForeignKey('mediawiki_auth.MWUser', null=True, blank=True, on_delete=models.SET_NULL, related_name='issues')
     creationDate = models.DateTimeField()
     updatedDate = models.DateTimeField(null=True, blank=True)
     trackerURL = models.URLField(null=True, blank=True)
@@ -450,10 +463,13 @@ class Issue(models.Model):
     ]
     visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default='public')
     issue_from = models.CharField(max_length=256, null=True, blank=True)
+    mediawiki_page_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True)
+    mediawiki_revision_id = models.PositiveBigIntegerField(null=True, blank=True)
+    mediawiki_title = models.CharField(max_length=255, null=True, blank=True)
     # tags = TaggableManager()
 
     @classmethod
-    def newIssueSimple(cls, content):
+    def newIssueSimple(cls, content, createdByUser=None):
         issue = cls()
         content = content.strip()
 
@@ -467,6 +483,8 @@ class Issue(models.Model):
             content = content[title_end:].strip()
         else:
             issue.title = content.strip()
+        if createdByUser is not None:
+            issue.project = cls._auto_project(issue.title, createdByUser)
         
         issue.description = content
         issue.creationDate = timezone.now()
@@ -479,7 +497,7 @@ class Issue(models.Model):
     @classmethod
     def newIssue(cls, project, key, title, description, createdByUser, trackerURL, language='', tags=None):
         issue = cls()
-        issue.project = project
+        issue.project = project or cls._auto_project(title, createdByUser, language)
         issue.key = key
         issue.description = description
         issue.title = title
@@ -502,6 +520,7 @@ class Issue(models.Model):
     @classmethod
     def newIssueOrphan(cls, title, description, createdByUser, language='', tags=None):
         issue = cls()
+        issue.project = cls._auto_project(title, createdByUser, language)
         issue.title = title
         issue.key = ''
         issue.description = description
@@ -520,9 +539,19 @@ class Issue(models.Model):
             MultilingualTag.saveTags(tags, issue)
         return issue
 
+    @staticmethod
+    def _auto_project(title, created_by_user, language=''):
+        project = Project.objects.filter(name=title).first()
+        if project is None:
+            project = Project.newProject(
+                title, created_by_user, '', '', language=language or 'en', auto_created=True)
+            project.save()
+        return project
+
     @classmethod
     def newIssueFeedback(cls, title, description, createdByUser):
         issue = cls()
+        issue.project = cls._auto_project(title, createdByUser)
         issue.title = title
         issue.key = ''
         issue.description = description
@@ -543,14 +572,21 @@ class Issue(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def author(self):
+        """Devuelve siempre quién creó el issue, sea User o MWUser."""
+        return self.createdByUser or self.mw_author
+
     # def issueMultiligualTagsForLanguage(self, qid, language):
     #     return MultilingualTagIssue.objects.filter(issue=self)
 
     def changeIssue(self, issuedict, logo):
-        if issuedict.get('description'):
-            self.description = issuedict.get('description')
+        if 'description' in issuedict:
+            self.description = issuedict.get('description') or ''
         if issuedict.get('title'):
             self.title = issuedict.get('title')
+        if issuedict.get('visibility') in dict(self.VISIBILITY_CHOICES):
+            self.visibility = issuedict.get('visibility')
         if logo:
             self.logo = logo
         self.touch()
@@ -604,11 +640,39 @@ class Issue(models.Model):
     def getComments(self):
         return IssueComment.objects.filter(issue=self).order_by('creationDate')
 
+    def _new_url_slug(self):
+        base = canonical_title(self.title).replace(' ', '_') or 'Issue'
+        candidate = base
+        suffix = 2
+        issues = Issue.objects.exclude(pk=self.pk)
+        while issues.filter(url_slug=candidate).exists():
+            candidate = f'{base}~{suffix}'
+            suffix += 1
+        return candidate
+
+    def save(self, *args, **kwargs):
+        previous = None
+        if self.pk:
+            previous = Issue.objects.filter(pk=self.pk).values('title').first()
+        if not self.url_slug or (previous and previous['title'] != self.title):
+            self.url_slug = self._new_url_slug()
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None:
+                kwargs['update_fields'] = set(update_fields) | {'url_slug'}
+        return super().save(*args, **kwargs)
+
     def get_view_link(self):
-        return '/issue/%s' % self.id + '/' + urlquote(slugify(self.title))
+        slug = self.url_slug or canonical_title(self.title).replace(' ', '_')
+        return '/issue/' + urlquote(slug, safe='')
 
     def get_view_link_new(self):
-        return '/issue/new/%s' % self.id + '/' + urlquote(slugify(self.title))
+        return '/issue/new/%s/%s' % (self.id, urlquote(slugify(self.title)))
+
+    @property
+    def mediawiki_edit_url(self):
+        if not self.mediawiki_page_id:
+            return None
+        return f"{settings.MEDIAWIKI_SERVER_URL}/w/index.php?curid={self.mediawiki_page_id}&veaction=edit"
 
     def get_card_image(self):
         if self.logo:
@@ -657,6 +721,7 @@ class Issue(models.Model):
         s += self.title
         return s
 
+
     # Djangology methods
     def getMedia(self):
         return Media.objects.filter(issue=self, deleted=False).order_by('creationDate')
@@ -680,7 +745,7 @@ class Issue(models.Model):
 
     # Used on history visualization template
     def getUrl(self):
-        return "/issue/" + str(self.id)
+        return self.get_view_link()
 
     # Used on history visualization template
     def getHistType(self):
@@ -711,9 +776,16 @@ class Issue(models.Model):
             #lang = language_services.detect_language(self.title)
 
 
+class MediaWikiSyncState(models.Model):
+    key = models.CharField(max_length=32, unique=True)
+    watermark = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class UserIssueVote(models.Model):
     issue = models.ForeignKey(Issue, on_delete=models.DO_NOTHING)
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.DO_NOTHING)
+    mw_user = models.ForeignKey('mediawiki_auth.MWUser', null=True, blank=True, on_delete=models.SET_NULL, related_name='votes')
     voteCreated = models.DateTimeField()
     voteType = models.CharField(max_length=20)
 
@@ -773,7 +845,8 @@ class Watch(models.Model):
 # A comment on an issue made by any user
 class IssueComment(models.Model):
     issue = models.ForeignKey(Issue, on_delete=models.DO_NOTHING)
-    author = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    author = models.ForeignKey(User, null=True, blank=True, on_delete=models.DO_NOTHING)
+    mw_author = models.ForeignKey('mediawiki_auth.MWUser', null=True, blank=True, on_delete=models.SET_NULL, related_name='comments')
     creationDate = models.DateTimeField()
     content = models.TextField()
     language = models.CharField(max_length=5, default='')

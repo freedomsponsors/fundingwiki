@@ -18,7 +18,7 @@ cd .devcontainer && docker compose up -d
 docker compose exec app bash
 
 # inside the container:
-.devcontainer/scripts/setup.sh   # waits for PG, migrates, seeds superuser + "Mai"/"Ana" system users, writes frontend/.env, npm install
+.devcontainer/scripts/setup.sh   # waits for PG, migrates, seeds superuser + "Mai" service user, writes frontend/.env, npm install
 .devcontainer/scripts/run.sh     # runs Django (:8000) + Vite (:5173) concurrently
 .devcontainer/scripts/test.sh    # == python manage.py test
 ```
@@ -42,9 +42,10 @@ cd frontend && npm run build                # typecheck + bundle (vue-tsc + vite
 ```
 
 ### Seeded system users
-`setup.sh` creates two app-level service users that code references by username — do not rename:
+`setup.sh` creates the app-level service user used for OpenAI-generated content:
 - **Mai** — attribution for OpenAI-generated content
-- **Ana** — anonymous submissions (see `user_services.getAnonymousUser()`)
+
+MediaWiki identities, including temporary accounts, are resolved by the SSO middleware. Creating issues, proposals, and comments requires that identity; requests without one are not assigned a seeded Django user and cannot create these records.
 
 ## Architecture
 

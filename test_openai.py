@@ -1,8 +1,20 @@
-from openai import OpenAI
+"""Manually check OpenAI embeddings with the API key from the environment.
 
-client = OpenAI(api_key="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")
+This script is intentionally safe to import during pytest collection.
+"""
+import os
 
-print(client.embeddings.create(
-    model="text-embedding-3-small",
-    input="test"
-).data[0].embedding[:5])
+
+def main():
+    from openai import OpenAI
+
+    client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY'))
+    result = client.embeddings.create(
+        model='text-embedding-3-small',
+        input='test',
+    )
+    print(result.data[0].embedding[:5])
+
+
+if __name__ == '__main__':
+    main()

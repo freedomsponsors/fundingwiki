@@ -39,9 +39,6 @@ User = get_user_model()
 if not User.objects.filter(username='Mai').exists():
     User.objects.create_user(username='Mai', email='mai@localhost', password='mai')
     print('OpenAI user (Mai) created.')
-if not User.objects.filter(username='Ana').exists():
-    User.objects.create_user(username='Ana', email='ana@localhost', password='ana')
-    print('Anonymous user (Ana) created.')
 "
 
 echo "Setting up frontend..."

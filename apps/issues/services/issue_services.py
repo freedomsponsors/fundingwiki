@@ -27,7 +27,8 @@ def search_issues(project_id=None, project_name=None, search_terms='', is_sponso
         if issue:
             return issue
 
-    issues = Issue.objects.filter(Q(is_feedback=False) | Q(offer__isnull=False)).distinct()
+    issues = Issue.objects.filter(redirectto_issue__isnull=True).filter(
+        Q(is_feedback=False) | Q(offer__isnull=False)).distinct()
     if is_sponsored != None:
         issues = issues.filter(is_sponsored=is_sponsored)
     if project_id:
@@ -553,25 +554,29 @@ def validateURL(url):
 # issue vote
 def vote_issue_up(issue, user):
     issue.add_point(1)
-    issue.createdByUser.addReputation(10)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(10)
     UserIssueVote.newVoteUp(user, issue).saveVote()
 
 
 def vote_issue_up_cancel(issue, user):
     issue.add_point(-1)
-    issue.createdByUser.addReputation(-10)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(-10)
     UserIssueVote.newVoteUp(user, issue).cancelVote()
 
 
 def vote_issue_down(issue, user):
     issue.add_point(-1)
-    issue.createdByUser.addReputation(-2)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(-2)
     UserIssueVote.newVoteDown(user, issue).saveVote()
 
 
 def vote_issue_down_cancel(issue, user):
     issue.add_point(1)
-    issue.createdByUser.addReputation(2)
+    if issue.createdByUser:
+        issue.createdByUser.addReputation(2)
     UserIssueVote.newVoteDown(user, issue).cancelVote()
 
 

@@ -2,13 +2,51 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Funding.wiki</title>
-    <link rel= "stylesheet" href= "https://maxst.icons8.com/vue-static/landings/line-awesome/line-awesome/1.3.0/css/line-awesome.min.css" >
+    <script>if (!['/', '/static/vue', '/static/vue/'].includes(location.pathname)) document.documentElement.classList.add('not-initial-home')</script>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; font-family: Arial, sans-serif; color: #202122; }
+      body { background: #f6f7f8; }
+      #app { min-height: 100vh; }
+      .initial-home { min-height: 100vh; max-width: 1596px; margin: 0 auto; background: #fff; }
+      .initial-header { height: 80px; display: flex; align-items: center; gap: 16px; padding: 0 32px; }
+      .initial-menu { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #72777d; background: #fff; color: #202122; }
+      .initial-brand { color: #6258bd; font-weight: 700; }
+      .initial-login { margin-left: auto; color: #6258bd; text-decoration: none; }
+      .initial-main { width: min(650px, calc(100% - 32px)); margin: 100px auto 0; }
+      .initial-title { display: flex; align-items: center; justify-content: center; margin-bottom: 72px; }
+      .initial-title h1 { font: 28px Georgia, serif; margin: 0; border-bottom: 1px solid #a2a9b1; padding: 0 8px 8px; }
+      .initial-form textarea { width: 100%; min-height: 76px; resize: vertical; padding: 20px 16px; border: 0; border-bottom: 1px solid #a2a9b1; background: #f5f5f5; font: 16px Arial, sans-serif; }
+      .initial-tags { width: 100%; margin-top: 26px; padding: 8px 12px; border: 1px solid #c8ccd1; border-radius: 4px; color: #72777d; }
+      .initial-advanced { display: block; text-align: right; color: #36c; text-decoration: none; margin-top: 4px; }
+      .initial-buttons { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+      .initial-buttons button { padding: 10px 18px; border: 1px solid #72777d; border-radius: 4px; background: #eaf3f8; letter-spacing: .06em; }
+      .initial-buttons button:first-child { border-color: #f58224; background: #f58224; color: #111; }
+      .not-initial-home #initial-home { display: none; }
+      @media (max-width: 700px) { .initial-header { padding: 0 16px; } .initial-main { margin-top: 48px; } .initial-title { margin-bottom: 44px; } .initial-title h1 { font-size: 22px; } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="initial-home" class="initial-home" aria-label="Funding.wiki">
+        <header class="initial-header">
+          <button class="initial-menu" type="button" aria-label="Menú principal" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><path d="M2 4h16v1.5H2zm0 5.25h16v1.5H2zm0 5.25h16V16H2z" fill="currentColor" /></svg></button>
+          <span class="initial-brand">Funding.wiki</span>
+          <a class="initial-login" href="/login/">Log in</a>
+        </header>
+        <main class="initial-main">
+          <div class="initial-title"><h1>Brainstorm or find inspiration!</h1></div>
+          <form class="initial-form" onsubmit="return false">
+            <textarea id="initial-home-input" aria-label="What's on your mind?" placeholder="What's on your mind?" autofocus></textarea>
+            <div class="initial-tags">Input tag keywords</div>
+            <a class="initial-advanced" href="/issue/add/?operation=KICKSTART&amp;show_advance=1">Advanced</a>
+            <div class="initial-buttons"><button type="button">PUBLIC SEARCH</button><button type="button">PRIVATE PROJECT</button></div>
+          </form>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

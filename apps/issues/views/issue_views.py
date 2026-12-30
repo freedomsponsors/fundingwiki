@@ -1,12 +1,23 @@
 import logging
 import traceback
+import re
+import hashlib
+import hmac
+import json
+from django.conf import settings
+from urllib.parse import unquote
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.views.decorators.cache import never_cache
 from apps.issues.templatetags.pagination import pagina
+from apps.issues.utils.mediawiki_titles import title_key
+from apps.issues.services.mediawiki_issues import PageTitleCollision
 from django.contrib.auth.decorators import login_required
 from django.contrib.syndication.views import Feed
 from django.contrib import messages
 from django.http import HttpResponse
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.shortcuts import redirect, render, get_object_or_404
 from django.template import RequestContext
 from apps.issues.decorators import only_post
@@ -18,6 +29,30 @@ from taggit.models import Tag
 
 
 logger = logging.getLogger(__name__)
+
+
+@csrf_exempt
+@require_POST
+def mediawiki_issue_event(request):
+    secret = getattr(settings, 'MEDIAWIKI_SYNC_SECRET', '')
+    signature = request.headers.get('X-MediaWiki-Signature', '')
+    expected = hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest() if secret else ''
+    if not secret or not hmac.compare_digest(signature, expected):
+        return JsonResponse({'error': 'unauthorized'}, status=401)
+    try:
+        event = json.loads(request.body)
+        page_id = int(event['page_id'])
+        operation = event['operation']
+        if operation not in ('edit', 'move', 'new'):
+            return JsonResponse({'error': 'unsupported operation'}, status=400)
+        from apps.issues.services.mediawiki_issues import synchronize_issue_page
+        synchronize_issue_page(page_id)
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return JsonResponse({'error': 'invalid event'}, status=400)
+    except Exception:
+        logger.exception('MediaWiki Issue synchronization failed')
+        return JsonResponse({'error': 'temporary failure'}, status=503)
+    return JsonResponse({'result': 'accepted'})
 
 __author__ = 'tony'
 
@@ -454,17 +489,39 @@ def _actionbar(issue, myoffer, mysolution, user):
     bar['abort'] = bar['resolve']
     return bar
 
+def viewIssueLegacyTitle(request, issue_id):
+    requested_title = title_key(issue_id)
+    matches = [item for item in Issue.objects.all() if title_key(item.title) == requested_title]
+    if len(matches) != 1:
+        return HttpResponse(status=404, content='Issue not found')
+    return redirect(matches[0].get_view_link(), permanent=True)
+
+
 @never_cache
 def viewIssue(request, issue_id):
     try:
-        issue = Issue.objects.get(pk=issue_id)
+        if str(issue_id).isdigit():
+            issue = Issue.objects.get(pk=issue_id)
+        else:
+            issue = Issue.objects.filter(url_slug=issue_id).first()
+            if issue is None:
+                requested_title = title_key(issue_id)
+                matches = [item for item in Issue.objects.all() if title_key(item.title) == requested_title]
+                if len(matches) != 1:
+                    logger.warning('Issue title URL did not resolve uniquely: %r (%s matches)', issue_id, len(matches))
+                    return HttpResponse(status=404, content='Issue not found')
+                issue = matches[0]
+        if issue.redirectto_issue_id:
+            return redirect(issue.redirectto_issue.get_view_link(), permanent=True)
         if timezone.now() - issue.updatedDate > timedelta(hours=1):
             issue.update_redundant_fields()
     except:
         return HttpResponse(status=404, content='Issue not found')
 
-    if issue.get_view_link() != request.path:
+    if unquote(issue.get_view_link()) != request.path:
         return redirect(issue.get_view_link(), permanent=True)  # only allow one URL per issue
+    if not str(issue_id).isdigit():
+        return render(request, 'vue/index.html')
     #if issue.get_view_link_new() != request.path:
     #    return redirect(issue.get_view_link_new(), permanent=False)  # only allow one URL per issue
 
@@ -627,16 +684,124 @@ def voteSolution(request):
 
 
 @login_required
+def editIssueForm(request, issue_id):
+    issue = get_object_or_404(Issue, pk=issue_id)
+    if issue.createdByUser_id != request.user.id:
+        return HttpResponse(status=403)
+    if issue.mediawiki_page_id:
+        return redirect(issue.mediawiki_edit_url)
+    return render(request, 'vue/index.html')
+
+
+@login_required
+@only_post
+def changeIssueVisibility(request):
+    issue = get_object_or_404(Issue, pk=request.POST.get('issue_id'))
+    if issue.createdByUser_id != request.user.id:
+        return HttpResponse(status=403)
+    visibility = request.POST.get('visibility')
+    if visibility not in dict(Issue.VISIBILITY_CHOICES):
+        return HttpResponse(status=400)
+    issue.visibility = visibility
+    issue.save(update_fields=['visibility'])
+    return redirect(issue.get_view_link())
+
+
+@login_required
 @only_post
 def editIssue(request):
     issue_id = int(request.POST['issue_id'])
     issue = Issue.objects.get(pk=issue_id)
+    if issue.createdByUser_id != request.user.id:
+        return HttpResponse(status=403)
+    if issue.mediawiki_page_id:
+        return redirect(issue.mediawiki_edit_url)
     logo = None
     if 'logo' in request.FILES and request.FILES['logo']:
         logo = request.FILES['logo']
     old_json = issue.to_json()
     issue = issue_services.change_existing_issue(issue_id, request.POST, logo, request.user)
+    integration_failed = False
+    try:
+        from apps.issues.services.mediawiki_issues import create_issue_page
+        create_issue_page(request, issue)
+    except PageTitleCollision as collision:
+        existing_issue = Issue.objects.filter(mediawiki_page_id=collision.page_id).first() if collision.page_id else None
+        return render(request, 'issues/issue_collision.html', {
+            'issue': issue,
+            'existing_issue': existing_issue,
+            'page_title': collision.title,
+        }, status=409)
+    except Exception as exc:
+        from django.core.exceptions import ValidationError
+        if isinstance(exc, ValidationError):
+            messages.error(request, exc.messages[0])
+            integration_failed = True
+        else:
+            raise
     ActionLog.log_edit_issue(issue=issue, user=request.user, old_json=old_json)
+    if integration_failed:
+        return redirect('issue_edit', issue.id)
+    return redirect(issue.get_view_link())
+
+
+@login_required
+@only_post
+def joinIssueAfterTitleCollision(request):
+    issue = get_object_or_404(Issue, pk=request.POST.get('issue_id'))
+    existing_issue = get_object_or_404(Issue, pk=request.POST.get('existing_issue_id'))
+    if issue.createdByUser_id != request.user.id:
+        return HttpResponse(status=403)
+    content = f"{issue.title}\n\n{issue.description or ''}".strip()
+    from apps.issues.services import comment_services
+    comment_services.add_comment_to_issue(existing_issue.id, content, request.user)
+    issue.redirectto_issue = existing_issue
+    issue.status = 'redirected'
+    issue.save(update_fields=['redirectto_issue', 'status'])
+    return redirect(existing_issue.get_view_link())
+
+
+@login_required
+@only_post
+def shareProjectAfterTitleCollision(request):
+    issue = get_object_or_404(Issue, pk=request.POST.get('issue_id'))
+    existing_issue = get_object_or_404(Issue, pk=request.POST.get('existing_issue_id'))
+    if issue.createdByUser_id != request.user.id:
+        return HttpResponse(status=403)
+    new_title = request.POST.get('title', '').strip()
+    if not new_title or title_key(new_title) == title_key(existing_issue.title):
+        return render(request, 'issues/issue_collision.html', {
+            'issue': issue, 'existing_issue': existing_issue,
+            'page_title': existing_issue.title, 'title_error': True,
+        }, status=400)
+    issue.title = new_title
+    if existing_issue.project is None:
+        shared_project = Project.objects.filter(name=existing_issue.title).first()
+        if shared_project is None:
+            shared_project = Project.newProject(
+                existing_issue.title, existing_issue.createdByUser or request.user,
+                '', '', language=existing_issue.language or 'en', auto_created=True)
+            shared_project.save()
+        existing_issue.project = shared_project
+        existing_issue.save(update_fields=['project'])
+    issue.project = existing_issue.project
+    if issue.project and issue.project.auto_created:
+        issue.project.auto_created = False
+        issue.project.save(update_fields=['auto_created'])
+    issue.save(update_fields=['title', 'project'])
+    try:
+        from apps.issues.services.mediawiki_issues import create_issue_page
+        create_issue_page(request, issue)
+    except PageTitleCollision as collision:
+        existing_issue = Issue.objects.filter(mediawiki_page_id=collision.page_id).first() if collision.page_id else None
+        return render(request, 'issues/issue_collision.html', {
+            'issue': issue, 'existing_issue': existing_issue,
+            'page_title': collision.title,
+        }, status=409)
+    except Exception as exc:
+        from django.core.exceptions import ValidationError
+        messages.error(request, exc.messages[0] if isinstance(exc, ValidationError) else str(exc))
+        return redirect('issue_edit', issue.id)
     return redirect(issue.get_view_link())
 
 

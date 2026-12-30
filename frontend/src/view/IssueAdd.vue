@@ -4,10 +4,11 @@
 </div>
 <div style="display: flex;align-items: center;margin-top: 50px;margin-bottom: 100px;flex-direction: column;">
     <div style="display: flex;flex-direction: column; align-items: center;width: 650px;gap: 20px;">
-        <div style="display:flex;align-items:center;">
+        <div v-if="!id" style="display:flex;align-items:center;">
             <img :src="imageUrl('/static/img/fundingwiki-logo-fit_80x107px-v1.0.png')" style="width: 70px;"/>
             <h1 style="padding-left:10px">Brainstorm or find inspiration!</h1>
         </div>
+        <h1 v-else>Edit issue</h1>
         <v-form 
             v-if="!form_success"
             ref="form" 
@@ -16,7 +17,7 @@
             validate-on="submit"
             style="width: 100%;">
             <div style="width: 100%;display: flex;flex-direction: column;;margin-top: 50px;">
-                <div v-if="is_advanced" class="form_title" style="width: 100%;">
+                <div v-if="id || is_advanced" class="form_title" style="width: 100%;">
                     <v-text-field
                         v-model="title"
                         color="deep-purple"
@@ -27,9 +28,9 @@
                 </div>
                 <div style="width: 100%;position: relative;">
                     <v-textarea
-                        v-model="idea_content"
+                        v-model="issue_content"
                         color="deep-purple"
-                        label="What's on your mind?"
+                        :label="id ? 'Description' : `What's on your mind?`"
                         rows="3"
                         variant="filled"
                         auto-grow
@@ -51,7 +52,7 @@
                         <v-icon size="24" color="grey-darken-1">las la-arrow-circle-up</v-icon>
                     </v-btn> -->
                 </div>
-                <div v-if="!is_advanced" class="form_tag">
+                <div v-if="!id && !is_advanced" class="form_tag">
                     <el-select
                         v-model="tag_value"
                         multiple
@@ -73,7 +74,18 @@
                         />
                     </el-select>
                 </div>
-                <div v-if="is_advanced" class="form_language" style="width: 100%;">
+                <div v-if="id" class="form_language" style="width: 100%;">
+                    <v-select
+                        v-model="visibility"
+                        :items="[{ title: 'Public', value: 'public' }, { title: 'Private', value: 'private' }]"
+                        item-title="title"
+                        item-value="value"
+                        color="deep-purple"
+                        label="Visibility"
+                        variant="filled"
+                    ></v-select>
+                </div>
+                <div v-if="!id && is_advanced" class="form_language" style="width: 100%;">
                     <v-select
                         v-model="language"
                         :items="form_language_options"
@@ -86,8 +98,9 @@
                     ></v-select>
                 </div>
                 <div style="padding-right: 0px;display: flex;justify-content: flex-end;">
-                    <a href="http://funding.wiki:8000/issue/add/?operation=KICKSTART&show_advance=1" style="color: blue; text-decoration: none;">Advanced</a>
+                    <a v-if="!id" href="http://funding.wiki:8000/issue/add/?operation=KICKSTART&show_advance=1" style="color: blue; text-decoration: none;">Advanced</a>
                 </div>
+                <v-alert v-if="errorMessage" type="error" density="compact" class="mt-2">{{ errorMessage }}</v-alert>
                 <div style="display: flex; justify-content: center;width:100%">
                     <div class="form_btn" style="width: 320px;margin-top: 10px;display: flex;justify-content: space-between;">
                         <v-btn
@@ -99,9 +112,10 @@
                             border="none"
                             style="margin-right: 10px;background:#F58224;"
                         >
-                            {{ id ? 'Edit issue' : 'Public search' }}
+                            {{ id ? 'Save changes' : 'Public search' }}
                         </v-btn>
                         <v-btn
+                            v-if="!id"
                             class="text-none"
                             color="blue"
                             variant="outlined"
@@ -117,7 +131,7 @@
 
         <div v-if="form_success" style="width: 100%;">
             <v-textarea
-                v-model="idea_content"
+                v-model="issue_content"
                 color="deep-purple"
                 label="What's on your mind?"
                 rows="3"
@@ -135,16 +149,13 @@
 import { onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {getCookie, setUserCookie} from '@/utils/cookies.js'
-import {getIdeas, getIdeasInterested, saveIdea, getTagByKeyword, getIdeaById} from '@/services/ideas.js'
+import {getIssues, getIssuesInterested, saveIssue, getTagByKeyword, getIssueById} from '@/services/issues.js'
 import {isUserLogin} from '@/services/user.js'
 import {getLanguages} from '@/services/language.js'
 
-import { CdxIcon } from '@wikimedia/codex';
-import { cdxIconBell } from '@wikimedia/codex-icons';
-
 import User from '@/components/User.vue'
-import IdeaItem from '@/components/IdeaItem.vue'
-import MyIdeas from '@/components/MyIdeas.vue'
+import IssueItem from '@/components/IssueItem.vue'
+import MyIssues from '@/components/MyIssues.vue'
 
 import {imageUrl} from '@/utils/util.js'
 
@@ -172,7 +183,7 @@ const form_language_options = ref([
 const is_advanced = ref(false)
 
 const id = ref(null)
-const idea_content = ref('')
+const issue_content = ref('')
 
 const title = ref('')
 const tags = ref('')
@@ -181,11 +192,13 @@ const language = ref('en')
 
 const loading = ref(false)
 const isValid = ref(false)
+const errorMessage = ref('')
+const visibility = ref('public')
 const form = ref(null)
 const form_success = ref(false)
-const myIdeasKey = ref(0)
+const myIssuesKey = ref(0)
 
-idea_content.value = ''
+issue_content.value = ''
 
 const content_not_empty = [
     value => {
@@ -195,9 +208,9 @@ const content_not_empty = [
 ]
 
 const submitForm = async () => {
-    const content = idea_content.value.trim()
+    const content = issue_content.value.trim()
     const wordCount = content.split(/\s+/).filter(Boolean).length
-    if (wordCount === 1) {
+    if (!id.value && wordCount === 1) {
         router.push({ path: '/issuelist', query: { show_my_new_issue: '0', search: content } })
         return
     }
@@ -205,19 +218,26 @@ const submitForm = async () => {
     loading.value = true
     const { valid } = await form.value.validate()
     if (valid) {
-        let response = await saveIdea(idea_content.value, tag_selected_list.value, id.value)
-
-        console.log(response)
-        form_success.value = true
-
-        myIdeasKey.value += 1
-
-        loading.value = false
-        
-        if(id){
-            router.back()
-        }else{
+        try {
+            const response = await saveIssue(
+                issue_content.value, tag_selected_list.value, id.value,
+                id.value ? title.value : null, visibility.value,
+            )
+            if (id.value && response.redirect_url) {
+                window.location.assign(response.redirect_url)
+                return
+            }
+            form_success.value = true
+            myIssuesKey.value += 1
+            loading.value = false
             router.push({ path: '/issuelist', query: { show_my_new_issue: '1' } })
+        } catch (error) {
+            errorMessage.value = error?.response?.data?.message
+                || error?.response?.data?.msg
+                || (error?.response?.data?.result === 'title_collision'
+                    ? `MediaWiki already has a page named “${error.response.data.title}”. Choose another title.`
+                    : 'The issue could not be saved.')
+            loading.value = false
         }
     }else{
         loading.value = false
@@ -237,9 +257,9 @@ const handleTagClear = () => {
     tag_selected_list.value = []
 }
 
-const ideas_list = ref([])
-var loadIdeas = async ()=>{
-    ideas_list.value = await getIdeasInterested()
+const issues_list = ref([])
+var loadIssues = async ()=>{
+    issues_list.value = await getIssuesInterested()
 }
 
 var loadLanguages = async ()=>{
@@ -257,20 +277,23 @@ onMounted(async ()=>{
     setUserCookie()
     // loadLanguages()
 
-    if(route.query.editid){
-        id.value = route.query.editid
+    const editId = route.params.id || route.query.editid
+    if(editId){
+        id.value = editId
 
-        let idea = await getIdeaById(route.query.editid)
-        console.log(idea)
+        let issue = await getIssueById(editId)
+        console.log(issue)
 
-        idea_content.value = idea.description
+        title.value = issue.title
+        issue_content.value = issue.description
+        visibility.value = issue.visibility || 'public'
 
-        tag_option_list.value = idea.tags.map(tag => ({
+        tag_option_list.value = issue.tags.map(tag => ({
             ...tag,
             label: tag.title
         }))
-        tag_selected_list.value = idea.tags
-        tag_value.value = idea.tags.map((tag) => tag.qid)
+        tag_selected_list.value = issue.tags
+        tag_value.value = issue.tags.map((tag) => tag.qid)
     }
 })
 
@@ -290,7 +313,7 @@ const tagSearchByKeyword = async (query) => {
 .issue_title{
     text-align: left;
 }
-.idea_item{
+.issue_item{
     width: 100%;margin-top: 20px;border-bottom: 1px solid #efefef;
 }
 </style>

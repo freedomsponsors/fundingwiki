@@ -17,6 +17,7 @@ Including another URLconf
 import django.contrib.auth.views
 from django.contrib import admin
 from django.urls import path, re_path
+from django.views.generic import RedirectView
 from apps.issues.views import issue_views
 from django.urls import include
 from apps.issues import urls as core_urls
@@ -38,13 +39,19 @@ from apps.issues.views import user_views
 import registration.backends.default.urls
 import registration.backends.simple.urls
 from apps.issues.views import vue_views
+from apps.mediawiki_auth import views as mediawiki_auth_views
 
-from config import settings
+from django.conf import settings
 from django.conf.urls.static import static
 
 # from registration.backends.default.views import RegistrationView
 
 urlpatterns = [
+    path('integrations/mediawiki/issue-event', issue_views.mediawiki_issue_event),
+    # The final Vue catch-all also matches /admin, so APPEND_SLASH cannot
+    # redirect it automatically. Normalize the Django admin URL explicitly.
+    path('admin', RedirectView.as_view(url='/admin/', permanent=True)),
+    path('admin/login/', mediawiki_auth_views.mediawiki_login),
     path('admin/', admin.site.urls),
     path('issue_submit', issue_views.addIssueForm),
     path('core/', include(core_urls)),
@@ -58,7 +65,7 @@ urlpatterns = [
     path('vuedev/', TemplateView.as_view(template_name='vue/dev.html')),
     path('vuedev/<path:subpath>', TemplateView.as_view(template_name='vue/dev.html')),
     # path('', TemplateView.as_view(template_name='vue/index.html')),
-    path('', TemplateView.as_view(template_name='index.html')),
+    path('', TemplateView.as_view(template_name='vue/index.html')),
     path('idea/<path:subpath>', TemplateView.as_view(template_name='vue/index.html')),
 
     path('vueapi/', include(core_urls.vue_api)),
@@ -68,13 +75,17 @@ urlpatterns = [
     path('donate/', include(core_urls.donate_urls)),
     # path('logout', django.contrib.auth.views.LogoutView.as_view(), {'next_page': '/'}),
     # path('', include(django.contrib.auth.urls)),
-    path('login/', main_views.login),
-    path('logout', main_views.logout),
+    path('login/', mediawiki_auth_views.mediawiki_login),
+    path('login/<path:unused>', mediawiki_auth_views.mediawiki_login),
+    path('logout', mediawiki_auth_views.mediawiki_logout),
+    path('logout/', mediawiki_auth_views.mediawiki_logout),
 
     # path('paypal/', include(paypal.standard.ipn.urls)),
     # path('paypal/test', paypal_sample.process_payment),
     # path('accounts/password/reset/', django.contrib.auth.views.password_reset, {'password_reset_form': FrespoPasswordResetForm}, name='password_reset'),
     # path('accounts/register/', RegistrationView.as_view(form_class=MyRegForm), name='registration_register'),
+    path('accounts/login/', mediawiki_auth_views.mediawiki_login),
+    path('accounts/register/', mediawiki_auth_views.mediawiki_login),
     path('accounts/', include(registration.backends.default.urls)),   #for email activation
     # path('accounts/', include(registration.backends.simple.urls)),    #without email activation
 
@@ -110,7 +121,7 @@ urlpatterns = [
     # path('email/activate/(?P<identifier>\w+)/', emailmgr.views.email_activate, name='emailmgr_email_activate'
     
     #vue pages
-    re_path(r'^.*$', TemplateView.as_view(template_name="index.html")),
+    re_path(r'^.*$', TemplateView.as_view(template_name="vue/index.html")),
 ]
 
 # Add this only in development

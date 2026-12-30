@@ -309,6 +309,17 @@
                    data-original_language="{{issue.language}}"
                    class="lang_original_title"> {{ issue.title }} </a>
             </h1>
+        {% if issue.createdByUser_id == user.id %}
+            <p><a href="{% if issue.mediawiki_page_id %}{{ issue.mediawiki_edit_url }}{% else %}{% url 'issue_edit' issue.id %}{% endif %}">{% trans "Edit issue" %}</a></p>
+            <form method="post" action="/issue/visibility/submit">
+                {% csrf_token %}<input type="hidden" name="issue_id" value="{{ issue.id }}">
+                <label for="issue-visibility">{% trans "Visibility" %}</label>
+                <select id="issue-visibility" name="visibility">
+                    <option value="public" {% if issue.visibility == 'public' %}selected{% endif %}>{% trans "Public" %}</option>
+                    <option value="private" {% if issue.visibility == 'private' %}selected{% endif %}>{% trans "Private" %}</option>
+                </select><button type="submit">{% trans "Save" %}</button>
+            </form>
+        {% endif %}
         <div style="display:flex">
             {% include 'issues/include/issue_vote.html' %}
             <div style="flex:1">
