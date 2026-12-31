@@ -98,15 +98,6 @@
                         >
                             Public search
                         </v-btn>
-                        <v-btn
-                            class="text-none"
-                            color="blue"
-                            variant="outlined"
-                            border="none"
-                            style="background-color: #E1ECF4;"
-                        >
-                            Private project
-                        </v-btn>
                     </div>
                 </div>
                 <v-alert v-if="errorMessage" type="error" density="compact" class="mt-2">
